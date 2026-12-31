@@ -153,7 +153,7 @@ const TRF='↔ Transfer', PAY='💳 Card Payment';
 
 /* Sello de versión: se muestra en la app para saber qué código está desplegado.
    Si la app no muestra este mismo texto, estás viendo una versión vieja. */
-const BUILD='hb42 · cierre por persona';
+const BUILD='hb43 · cuentas en desuso';
 
 /* Sin addMetaTag. La excepción no la lanza la llamada sino el renderizado
    posterior, así que un try/catch no la puede atrapar: la única salida es
@@ -1045,7 +1045,7 @@ function saveAccount(i,v){
     /* Archivar no saca la plata del total: si la cuenta todavía tiene saldo hay
        que decirlo, porque el número del hogar la sigue contando. */
     if(yo && yo.arch && Math.round(yo.cop)!==0)
-      av+='Ojo: quedó archivada con saldo. Sigue sumando al total del hogar; vacíala si ya no existe.';
+      av+='Ojo: quedó en desuso con saldo y sigue sumando al total del hogar. Para pasarlo a otra cuenta, vuelve a ponerla en uso, haz el traslado y déjala en desuso otra vez.';
     return {accounts:lista, aviso:av};
   } finally { l.releaseLock(); }
 }
@@ -1109,7 +1109,7 @@ function archiveAccount(i){
     st.getRange(r,16).setValue('Sí'); SpreadsheetApp.flush();
     const lista=getAccounts(), yo=lista.filter(function(a){ return a.i===Number(i); })[0];
     return {accounts:lista, aviso:'"'+name+'" quedó archivada, con todo su historial.'+
-      (yo&&Math.round(yo.cop)!==0?' Ojo: todavía tiene saldo y sigue sumando al total del hogar. Pásalo a otra cuenta con un traslado.':'')};
+      (yo&&Math.round(yo.cop)!==0?' Ojo: todavía tiene saldo y sigue sumando al total del hogar. Para pasarlo a otra cuenta, vuelve a ponerla en uso, haz el traslado y archívala otra vez.':'')};
   } finally { l.releaseLock(); }
 }
 /* Dos daños silenciosos en los movimientos:
@@ -1172,8 +1172,11 @@ function getSavings__(){
   const hist=calc.getRange('B7:R30').getValues().filter(r=>r[0]&&num_(r[1])>0)
     .map(r=>({p:per_(r[0]),saved:num_(r[5])+num_(r[6]),rate:num_(r[10]),cum:num_(r[16])}));
   const m=calc.getRange('C40:C76').getValues().flat();
+  const aho=getAccounts().filter(a=>a.savings&&!a.ajeno);
   return { goals:goals, freeSlot:freeSlot, history:hist,
-    accounts:getAccounts().filter(a=>a.savings&&!a.ajeno),
+    accounts:aho.filter(a=>!a.arch),
+    /* en desuso no se ofrecen, pero si les queda plata sigue sumando: hay que decirlo */
+    desuso:aho.filter(a=>a.arch&&Math.round(a.cop)!==0).map(a=>({i:a.i,name:a.name,cop:a.cop,goal:a.goal})),
     total:num_(m[34]), emergencyTarget:num_(m[6]), emergencyCurrent:num_(m[7]),
     emergencyMonths:num_(m[8]), monthlyGoal:num_(ss.getSheetByName(S.set).getRange('C14').getValue()) };
 }
@@ -1239,10 +1242,12 @@ function ensureMetaCuenta_(ss){
   return ['Metas: cada cuenta de ahorro puede ir para una meta (Settings T).'];
 }
 /* Deja en la meta k exactamente las cuentas de la lista (índices de getAccounts). */
-function cuentasDeMeta_(ss,k,lista){
+function cuentasDeMeta_(ss,k,lista,porCuentas){
   const st=ss.getSheetByName(S.set), v=accLee_(st,COLMETA,1);
+  /* Las que están en desuso no salen en el formulario: conservan la meta que tenían. */
+  const arch=porCuentas? accLee_(st,16,1).map(function(x){ return String(x[0]).trim()==='Sí'; }) : [];
   const si={}; (lista||[]).forEach(function(i){ si[Number(i)]=1; });
-  v.forEach(function(x,i){ if(si[i]) x[0]=k; else if(Number(x[0])===k) x[0]=''; });
+  v.forEach(function(x,i){ if(si[i]) x[0]=k; else if(Number(x[0])===k && !arch[i]) x[0]=''; });
   accPon_(st,COLMETA,v);
 }
 /* Desde la lista de Ahorro: esta cuenta va para la meta k (0 = ninguna en particular). */
@@ -1274,7 +1279,7 @@ function saveGoal(i,g){
   const src=FUENTES.indexOf(g.source)>=0? g.source : 'Manual';
   sh.getRange(r,12).setValue(src);
   sh.getRange(r,13).setValue(src==='Manual' ? (Number(g.current)||0) : '');
-  cuentasDeMeta_(ss, r-GOAL0+1, src==='Cuentas'?g.accounts:[]);
+  cuentasDeMeta_(ss, r-GOAL0+1, src==='Cuentas'?g.accounts:[], src==='Cuentas');
   SpreadsheetApp.flush(); return getSavings();
 }
 function deleteGoal(i){

@@ -2,6 +2,11 @@
 
 La versión instalada aparece en el encabezado de la app (en computador).
 
+## hb43 · cuentas en desuso
+- Una cuenta en desuso ya no aparece en Ahorro ni se puede escoger al registrar un movimiento. Para usarla, primero se pone en uso desde Cuentas.
+- Al corregir un movimiento viejo se conserva su cuenta, aunque esté en desuso.
+- Si una cuenta de ahorro en desuso todavía tiene saldo, Ahorro lo avisa y su meta la sigue contando.
+
 ## hb42 · cierre por persona
 - Cierre muestra cada categoría en una tarjeta: si se cumplió, y cuánto puso cada persona frente a lo que le tocaba, con su color y su barra. Filtros para ver solo las disparejas o las que se pasaron.
 - Arriba queda el cuadre entre los dos y quién le debe a quién. Si el hogar tiene una sola persona, esa parte no aparece.

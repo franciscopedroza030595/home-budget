@@ -944,7 +944,7 @@ function renderAccounts(d){
     '<p class="hint">Toca una fila para editarla. Los <b>bolsillos</b> sin ahorro siguen contando como plata para gastar: '+
     'es plata del mes que ya tiene destino. Lo que está en <b>Ahorro</b> sale de lo gastable; si lo ligas a una línea de ahorro, '+
     'la barra muestra cuánto lleva este mes y Ahorrar lo propone como destino. '+
-    '<b>Dinero ajeno</b> no suma al hogar y <b>en desuso</b> sigue sumando pero se aparta. '+
+    '<b>Dinero ajeno</b> no suma al hogar y <b>en desuso</b> sigue sumando, pero no se puede escoger al registrar: para usarla, tócala y ponla en uso. '+
     'Borrar solo se puede si la cuenta nunca tuvo movimientos; si los tuvo, se archiva.</p>';
 }
 
@@ -993,7 +993,7 @@ function openAcct(v,pre){
       opts(['No','Sí'],v.ajeno?'Sí':'No')+'</select></div></div>'+
     '<div class="f" id="a_linebox"><label>Línea de ahorro del presupuesto<div class="sub">opcional · al ahorrar en esa línea, la app propone esto como destino</div></label>'+
       '<select id="a_line">'+opts(['— ninguna'].concat(lineas),v.line||'— ninguna')+'</select></div>'+
-    (nueva?'':'<div class="f"><label>¿En desuso?<div class="sub">se manda al final de la lista y al final de los desplegables; el historial y los saldos no cambian</div></label>'+
+    (nueva?'':'<div class="f"><label>¿En desuso?<div class="sub">no aparece al registrar movimientos ni en Ahorro hasta que la pongas en uso otra vez; el historial y los saldos no cambian</div></label>'+
       '<select id="a_arch">'+opts(['No','Sí'],v.arch?'Sí':'No')+'</select></div>')+
     '<p class="hint" id="a_hint"></p>';
   function pinta(){
@@ -1012,7 +1012,7 @@ function openAcct(v,pre){
         : (sv?'<b>Cuenta de ahorro</b>: no se toca salvo emergencia; sale del disponible y suma al colchón.'
              :'<b>Cuenta</b> del día a día: suma a la plata para gastar.'))+
       '<br><b>Dinero ajeno</b>: plata de terceros que pasa por tu cuenta. No suma al hogar ni al ahorro; lo ajeno manda.'+
-      (nueva?'':'<br><b>En desuso</b>: se va al final, pero su saldo <b>sigue contando</b>. Si cambias el nombre, la app lo corrige en todos los movimientos y sus notas'+(bol?'':' y en sus bolsillos')+'.');
+      (nueva?'':'<br><b>En desuso</b>: deja de ofrecerse al registrar, pero su saldo <b>sigue contando</b>. Pásalo antes a otra cuenta. Si cambias el nombre, la app lo corrige en todos los movimientos y sus notas'+(bol?'':' y en sus bolsillos')+'.');
   }
   el('a_kind').addEventListener('click',function(e){
     var b=e.target.closest('button'); if(!b||b.disabled) return; AKIND=b.dataset.k; pinta();
@@ -2333,7 +2333,7 @@ function chipFuente(g){
   if(g.source==='Ahorro') return ['ahorro sin otra meta',0];
   if(g.source!=='Cuentas') return [g.source||'Manual', g.source==='Manual'&&!g.current];
   var c=SAV.accounts.filter(function(a){return a.goal===g.i+1;});
-  return [c.length===1?c[0].name:(c.length?c.length+' cuentas':'sin cuentas'), !c.length];
+  return [c.length===1?c[0].name:(c.length?c.length+' cuentas':((SAV.desuso||[]).some(function(a){return a.goal===g.i+1;})?'cuenta en desuso':'sin cuentas')), !c.length];
 }
 function renderSavings(s){
   el('savkpi').innerHTML=[kpi('Guardado hoy',short(s.total),'pos','cuentas marcadas como ahorro'),
@@ -2346,6 +2346,8 @@ function renderSavings(s){
       (a.cur==='USD'?usd(a.balance):money(a.balance))+' · '+(m?('para <b style="color:var(--accent-ink)">'+esc(m)+'</b>'):'sin meta')+
       '</div></span><span class="amt">'+short(a.cop)+' <span style="color:var(--faint)">›</span></span></div>';
   }).join('')+'</div><p class="hint">Toca una cuenta para escoger para qué meta es.</p>':'<div class="list"><div class="empty">Marca cuentas o bolsillos como ahorro en la pestaña Cuentas.</div></div>';
+  if((s.desuso||[]).length) el('savacc').innerHTML+='<p class="hint"><b>En desuso, pero todavía con plata:</b> '+
+    s.desuso.map(function(a){return esc(a.name)+' '+money(a.cop);}).join(' · ')+'. Sigue sumando en «Guardado hoy». Para pasarla a otra cuenta, ponla en uso desde <b>Cuentas</b>.</p>';
   el('goals').innerHTML=s.goals.length?'<div class="tiles">'+s.goals.map(function(g,i){
     var p=g.target>0?g.current/g.target:0, ok=g.required<=g.monthly;
     return '<div class="tile" data-goal="'+i+'"><div class="top"><span class="nm">'+esc(g.name)+
@@ -3349,10 +3351,10 @@ function toast(t,ms){ var b=el('toast'); if(!b||!t) return; b.innerHTML=t; b.cla
   clearTimeout(TOASTT); TOASTT=setTimeout(function(){b.classList.remove('on');},ms||4500); }
 
 function buildForm(v){
-  v=v||{}; var B=BOOT, pay=B.accounts.map(function(a){return a.name;}).concat(B.cards);
+  v=v||{}; var B=BOOT, enUso=B.accounts.filter(function(a){return !a.arch;}), pay=enUso.map(function(a){return a.name;}).concat(B.cards);
   var per=opts(B.periods,v.period||el('period').value);
   var who=opts(B.people,v.who||B.people[0]);
-  var accs=B.accounts.map(function(a){return a.name;});
+  var accs=enUso.map(function(a){return a.name;});       // en desuso: no se ofrece hasta volver a ponerla en uso
   /* Si el movimiento que estás corrigiendo usa una cuenta archivada, hay que
      ofrecerla igual: si no, al guardar se cambiaría sola por otra. */
   [v.account,v.from,v.to].forEach(function(n){
@@ -3727,6 +3729,7 @@ function openGoal(i,nueva){
   var g=nueva? {i:i,name:'',target:0,current:0,monthly:0,date:'',source:(SAV.accounts||[]).length?'Cuentas':'Manual'} : SAV.goals[i];
   EDIT=null; KIND='meta';
   el('fTitle').textContent=nueva?'Nueva meta':('Meta: '+g.name);
+  var viejas=nueva?[]:(SAV.desuso||[]).filter(function(a){return a.goal===g.i+1;}), vieja=viejas.reduce(function(s,a){return s+a.cop;},0);
   el('fBody').innerHTML='<div class="f"><label>Nombre</label><input id="g_name" value="'+esc(g.name)+'" placeholder="Fondo de emergencia"></div>'+
     '<div class="f2b"><div class="f"><label>Objetivo</label><input id="g_target" type="number" value="'+g.target+'"></div>'+
     '<div class="f"><label>Aporte mensual</label><input id="g_monthly" type="number" value="'+g.monthly+'"></div></div>'+
@@ -3738,6 +3741,7 @@ function openGoal(i,nueva){
         return '<label class="row tap"><input type="checkbox" data-gc="'+a.i+'"'+(mia?' checked':'')+' style="width:20px;height:20px;flex:0 0 20px;padding:0;margin:0;accent-color:var(--accent)">'+
           '<span class="lbl">'+esc(a.name)+(otra?'<div class="sub">hoy va para '+esc(otra)+'; si la marcas, pasa a esta</div>':'')+'</span><span class="amt">'+money(a.cop)+'</span></label>';
       }).join('')||'<div class="empty">Aún no hay cuentas de ahorro. Créalas en la pestaña Cuentas.</div>')+
+      viejas.map(function(a){return '<div class="row"><span class="lbl">'+esc(a.name)+'<div class="sub">en desuso · sigue contando mientras tenga saldo</div></span><span class="amt">'+money(a.cop)+'</span></div>';}).join('')+
       '<div class="row total"><span class="lbl">Llevan para esta meta</span><span class="amt" id="g_sum"></span></div></div></div>'+
     '<div class="f" id="g_manbox"><label>Llevo acumulado</label><input id="g_current" type="number" value="'+g.current+'"></div>'+
     '<p class="hint" id="g_hint"></p>';
@@ -3745,7 +3749,7 @@ function openGoal(i,nueva){
     Ahorro:'Se llena sola con todas las cuentas de ahorro que no estén asignadas a otra meta.',
     Inversiones:'Se llena sola con el valor de tu portafolio.','Deuda pagada':'Se llena sola con lo que ha bajado la deuda total desde el arranque.',
     Manual:'Tú escribes cuánto llevas. Si nadie lo actualiza, se queda quieta y baja el puntaje.'};
-  function sumaCtas(){ var t=0; SAV.accounts.forEach(function(a){ var c=el('fBody').querySelector('[data-gc="'+a.i+'"]'); if(c&&c.checked) t+=a.cop; }); el('g_sum').textContent=money(t); }
+  function sumaCtas(){ var t=vieja; SAV.accounts.forEach(function(a){ var c=el('fBody').querySelector('[data-gc="'+a.i+'"]'); if(c&&c.checked) t+=a.cop; }); el('g_sum').textContent=money(t); }
   el('g_ctas').addEventListener('change',sumaCtas); sumaCtas();
   function syncSrc(){ var v=el('g_src').value; el('g_manbox').style.display=(v==='Manual')?'block':'none';
     el('g_ctas').style.display=(v==='Cuentas')?'block':'none'; el('g_hint').textContent=AY[v]||''; }
