@@ -2169,7 +2169,7 @@ function renderCards(d){
      cuotas, el próximo corte solo cobra una. */
   var tarj={}; (d.cards||[]).forEach(function(k){ tarj[String(k.name).trim()]=k; });
   el('cycles').innerHTML=(d.cycles&&d.cycles.length)?'<div class="tiles">'+d.cycles.map(function(c){
-    var k=tarj[String(c.name).trim()]||{}, despues=Math.min(c.current||0, k.laterInst||0);
+    var k=tarj[String(c.name).trim()]||{}, despues=Math.min(c.current||0, c.after===undefined?(k.laterInst||0):c.after);
     c=Object.assign({},c,{current:Math.max(0,(c.current||0)-despues)});
     var saldado=c.reserve<=0, abierto=(c.current>0 && c.reserve<=0);
     var cls=saldado?'done':(c.days<=3?'urgent':(c.days<=7?'soon':''));
@@ -2178,7 +2178,7 @@ function renderCards(d){
     if(c.current>0) det+='<span>Para el próximo corte <b>'+money(c.current)+'</b></span>';
     if(despues>0) det+='<span>Cuotas de cortes siguientes <b>'+money(despues)+'</b></span>';
     if(!saldado){
-      det+= (c.stmt>0 && c.stmtCut===c.cutIso)
+      det+= (c.source==='extracto')
         ? '<span class="note">Cifra del extracto del '+esc(c.stmtCut)+'</span>'
         : '<span class="note">Estimado desde el saldo · toca para registrar el extracto</span>';
     }

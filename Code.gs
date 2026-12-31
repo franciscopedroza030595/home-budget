@@ -148,7 +148,7 @@ const TRF='↔ Transfer', PAY='💳 Card Payment';
 
 /* Sello de versión: se muestra en la app para saber qué código está desplegado.
    Si la app no muestra este mismo texto, estás viendo una versión vieja. */
-const BUILD='hb39 · inicio más corto';
+const BUILD='hb40 · cortes con cuotas';
 
 /* Sin addMetaTag. La excepción no la lanza la llamada sino el renderizado
    posterior, así que un try/catch no la puede atrapar: la única salida es
@@ -433,9 +433,9 @@ function savingsCardCover_(){
   });
   Object.keys(ancla).forEach(function(c){ if(!puesta[c]) anclar(c); });  // extracto sin movimientos después
   /* Corte cerrado y saldado: lo facturado hasta esa fecha ya se pagó. */
-  const db=ss.getSheetByName(S.debt), hoy=new Date();
-  if(db) db.getRange(43,2,CRDN-CRD0+1,5).getValues().forEach(function(r){   // B..F
-    const card=String(r[0]||'').trim(), corte=r[1], reserva=nn_(r[4]);
+  const hoy=new Date();
+  cortes_().forEach(function(c){
+    const card=String(c.name).trim(), corte=c.cutD, reserva=c.reserve;
     if(!card || !(out[card]>0) || !(corte instanceof Date) || corte>hoy || reserva>CERO) return;
     const tc=corte.getTime();
     const despues=pagos.filter(function(pg){ return pg.card===card && pg.extra!==undefined && pg.t>tc; })
@@ -455,6 +455,53 @@ function savingsCardCover_(){
   }
   Object.keys(out).forEach(function(k){ out[k]=Math.max(0,out[k]); });
   return out;
+}
+
+/* Cortes de tarjeta (Debt B43:K48) con las cuotas en su sitio. La hoja estima el
+   corte desde el saldo, y ese saldo trae completas las compras a cuotas registradas
+   en la app: aquí se saca lo que cobran cortes posteriores. Si hay cifra del
+   extracto para ese corte, manda el extracto.
+     · reserve: lo que falta de este corte     · after: cuotas posteriores al próximo cobro */
+function cortes_(){
+  const ss=SS(), db=ss.getSheetByName(S.debt), st=ss.getSheetByName(S.set); if(!db) return [];
+  const set={}, hoy=iso_(new Date());
+  st.getRange(CRD0,9,CRDN-CRD0+1,9).getValues().forEach(function(r,i){   // I..Q
+    const n=String(r[0]).trim(); if(n) set[n]={row:CRD0+i, stmt:num_(r[6]), stmtCut:iso_(r[8])};
+  });
+  const planes={}, sh=ss.getSheetByName(S.tx), last=sh.getLastRow();
+  if(last>=TX0) sh.getRange(TX0,2,last-TX0+1,12).getValues().forEach(function(r){   // B..M
+    const card=String(r[9]||'').trim(), n=Math.round(nn_(r[11])), cop=nn_(r[7]), f=iso_(r[1]);
+    if(card && n>1 && cop>0 && f) (planes[card]=planes[card]||[]).push({f:f, n:n, cuota:cop/n});
+  });
+  const viejas={};
+  st.getRange(108,2,12,11).getValues().forEach(function(r){              // compras heredadas
+    const n=String(r[0]||'').trim(), cap=nn_(r[10]); if(n && cap>0) viejas[n]=(viejas[n]||0)+cap;
+  });
+  return db.getRange(43,2,CRDN-CRD0+1,10).getValues().filter(function(r){return r[0];}).map(function(r){
+    const n=String(r[0]).trim(), k=set[n]||{row:0,stmt:0,stmtCut:''}, cut=iso_(r[1]);
+    const paid=num_(r[8]), total=num_(r[4])+num_(r[6]), cerrado=!!cut && cut<=hoy;
+    const real=k.stmt>0 && !!k.stmtCut && k.stmtCut>=cut;
+    /* capital que falta cobrar después del corte que cae `mas` meses adelante */
+    const resta=function(mas){
+      if(!cut) return 0;
+      const y=+cut.slice(0,4), m=+cut.slice(5,7), dia=+cut.slice(8,10), fin=dia===new Date(y,m,0).getDate();
+      return (planes[n]||[]).reduce(function(a,q){
+        const primero=(+q.f.slice(0,4))*12+(+q.f.slice(5,7))+((!fin && +q.f.slice(8,10)>dia)?1:0);
+        return a+q.cuota*Math.max(0,Math.min(q.n, q.n-(y*12+m+mas-primero+1)));
+      },0);
+    };
+    /* las compras hechas después del corte ya las descontó la hoja, completas */
+    const nuevas=(planes[n]||[]).reduce(function(a,q){ return a+(q.f>cut? q.cuota*q.n : 0); },0);
+    let reserve=num_(r[4]);
+    if(cerrado && !real && reserve>0){
+      reserve=Math.max(0, reserve-Math.max(0,resta(0)-nuevas));
+      if(reserve<1) reserve=0;                                          // centavos de dividir en cuotas
+    }
+    return {name:r[0], cutD:r[1], dueD:r[2], days:num_(r[3]), reserve:reserve,
+      source:real?'extracto':'estimado', current:Math.max(0,total-reserve), next:num_(r[7]),
+      paid:paid, statement:reserve+paid, after:resta(cerrado?1:0)+(viejas[n]||0),
+      cutIso:cut, dueIso:iso_(r[2]), row:k.row, stmt:k.stmt, stmtCut:k.stmtCut};
+  });
 }
 
 /* Capital de compras a cuotas que se cobra en MESES SIGUIENTES, por tarjeta.
@@ -632,20 +679,8 @@ function dashboard_(){
   const instByCard=db.getRange('B96:I98').getValues().filter(r=>r[0]).map(r=>({
     card:r[0],plans:num_(r[1]),pending:num_(r[2]),interest:num_(r[3]),
     monthlyOld:num_(r[4]),months:num_(r[5]),monthlyNew:num_(r[6]),monthly:num_(r[7])}));
-  /* Se cruza por NOMBRE, no por posición: si una fila de tarjeta queda vacía
-     en el medio, el índice se desalinearía y la cifra iría a la tarjeta equivocada. */
-  const stmtMap={};
-  ss.getSheetByName(S.set).getRange(CRD0,9,CRDN-CRD0+1,9).getValues()   // I..Q
-    .forEach(function(r,i){
-      const n=String(r[0]).trim(); if(!n) return;
-      stmtMap[n]={row:CRD0+i, stmt:num_(r[6]), stmtCut:iso_(r[8])};
-    });
-  const cycles=db.getRange('B43:K48').getValues().filter(r=>r[0]).map(function(r){
-    const k=stmtMap[String(r[0]).trim()]||{};
-    return {name:r[0],cut:fdate_(r[1]),due:fdate_(r[2]),days:num_(r[3]),
-      reserve:num_(r[4]),source:r[5],current:num_(r[6]),next:num_(r[7]),
-      paid:num_(r[8]), statement:num_(r[9]),
-      cutIso:iso_(r[1]), row:k.row||0, stmt:k.stmt||0, stmtCut:k.stmtCut||''};
+  const cycles=cortes_().map(function(c){
+    c.cut=fdate_(c.cutD); c.due=fdate_(c.dueD); delete c.cutD; delete c.dueD; return c;   // las fechas no viajan a la app
   });
   const shmap=shareMap_(ss.getSheetByName(S.set));
   const bud=ss.getSheetByName(S.bud).getRange('B9:K56').getValues()
@@ -2758,11 +2793,11 @@ function calMarks_(ss,p,items){
   const out=[], hoy=iso_(new Date());
   const db=ss.getSheetByName(S.debt);
   if(db){
-    db.getRange('B43:K48').getValues().filter(r=>r[0]).forEach(function(r){
-      const cut=iso_(r[1]), due=iso_(r[2]), falta=num_(r[4]);
-      if(cut) out.push({iso:cut, tipo:'cut', txt:'Corte '+r[0], est:'cierra el ciclo · no es un pago'});
+    cortes_().forEach(function(c){
+      const cut=c.cutIso, due=c.dueIso, falta=c.reserve;
+      if(cut) out.push({iso:cut, tipo:'cut', txt:'Corte '+c.name, est:'cierra el ciclo · no es un pago'});
       if(due) out.push({iso:due, tipo:(falta<=0?'paid':(due<hoy?'late':'due')),
-        txt:'Límite '+r[0],
+        txt:'Límite '+c.name,
         est:(falta<=0)?'saldado':(money_(falta)+(due<hoy?' sin pagar':' por pagar'))});
     });
   }

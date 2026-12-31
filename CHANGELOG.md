@@ -2,6 +2,11 @@
 
 La versión instalada aparece en el encabezado de la app (en computador).
 
+## hb40 · cortes con cuotas
+- Tarjetas: una tarjeta con compras a cuotas ya queda "Saldado" al pagar el corte. Antes seguía pidiendo las cuotas de meses siguientes.
+- Cada tarjeta muestra qué cuota trae el próximo corte y cuánto queda para los siguientes.
+- La etiqueta "extracto" solo aparece cuando la cifra es la del extracto de ese corte; si no, dice "estimado".
+
 ## hb39 · inicio más corto
 - Se quitó "A dónde se fue" de Inicio: repetía lo que ya muestran el presupuesto total, "El mes" y "El año".
 - "Flujo del mes" ahora se llama "Quedó disponible", igual que en "El año".
