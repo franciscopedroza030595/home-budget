@@ -148,7 +148,7 @@ const TRF='↔ Transfer', PAY='💳 Card Payment';
 
 /* Sello de versión: se muestra en la app para saber qué código está desplegado.
    Si la app no muestra este mismo texto, estás viendo una versión vieja. */
-const BUILD='hb35 · el año';
+const BUILD='hb36 · porcentajes';
 
 /* Sin addMetaTag. La excepción no la lanza la llamada sino el renderizado
    posterior, así que un try/catch no la puede atrapar: la única salida es

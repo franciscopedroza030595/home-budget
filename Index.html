@@ -1399,10 +1399,11 @@ function renderAnual(d){
     fila('Gasto promedio por mes',cerr.length?('sin contar el mes en curso'):'',money(base.reduce(function(a,m){return a+m.gas;},0)/base.length))+
     (L.length>1?(ma.aho>0?fila('Mes que más ahorraron',cap(ma.p),money(ma.aho),'#15803D'):'')+fila('Mes con más gastos',cap(mg.p),money(mg.gas)):'');
 
+  var parte=function(v){ return T.inc>0?(pct(v/T.inc)+' de lo que entró'):''; };
   box.innerHTML='<h2>El año '+ANIO+' · '+rango+'</h2>'+
     (anios.length>1?'<div class="anys">'+anios.map(function(a){return '<button type="button" class="bopt'+(a===ANIO?' on':'')+'" data-ay="'+a+'" aria-pressed="'+(a===ANIO)+'">'+a+'</button>';}).join('')+'</div>':'')+
-    '<div class="grid">'+kpi('Ingresos',money(T.inc),'','en '+L.length+(L.length===1?' mes':' meses'))+kpi('Gastos',money(T.gas),'','esenciales y variables')+
-      kpi('Pago de deuda',money(T.debt),'','créditos')+kpi('Ahorro e inversión',money(T.aho),'pos',T.inc>0?(pct(T.aho/T.inc)+' de lo que entró'):'')+'</div>'+
+    '<div class="grid">'+kpi('Ingresos',money(T.inc),'','en '+L.length+(L.length===1?' mes':' meses'))+kpi('Gastos',money(T.gas),'',parte(T.gas))+
+      kpi('Pago de deuda',money(T.debt),'',parte(T.debt))+kpi('Ahorro e inversión',money(T.aho),'pos',parte(T.aho))+'</div>'+
     '<div class="chart anual"><div class="anley">'+ley+'</div><svg viewBox="0 0 '+W+' '+H+'" role="group" aria-label="Ingresos y salidas por mes">'+g+'</svg>'+
       '<div class="andet" id="andet" aria-live="polite"></div>'+lin+'</div>'+
     '<div class="list" style="margin-top:10px">'+dato+'</div>';
@@ -1418,10 +1419,10 @@ function anDetalle(L){
   var m=L.filter(function(q){return q.p===ANIO_M;})[0]; if(!m) return;
   [].forEach.call(document.querySelectorAll('#anual .anm'),function(q){ q.classList.toggle('on',q.dataset.am===m.p); });
   var f=function(k,t,v,s){ return '<div><span>'+(k?'<i style="background:'+ACOL[k]+'"></i>':'')+t+(s?' <small>'+s+'</small>':'')+'</span><b>'+money(v)+'</b></div>'; };
-  var t=mesDe(m.p);
+  var t=mesDe(m.p), q=function(v){ return m.inc>0?pct(v/m.inc):''; };      // parte de lo que entró ese mes
   el('andet').innerHTML='<div class="anh"><b>'+t.charAt(0).toUpperCase()+t.slice(1)+(m.p===today().slice(0,7)?' <small>en curso</small>':'')+'</b>'+
       (m.p!==DATA.period?'<button type="button" class="link" id="an_ir">Abrir este mes</button>':'')+'</div>'+
-    f('inc','Ingresos',m.inc)+f('gas','Gastos',m.gas)+f('debt','Deuda',m.debt)+f('aho','Ahorro e inversión',m.aho,m.inc>0?pct(m.aho/m.inc):'')+
+    f('inc','Ingresos',m.inc)+f('gas','Gastos',m.gas,q(m.gas))+f('debt','Deuda',m.debt,q(m.debt))+f('aho','Ahorro e inversión',m.aho,q(m.aho))+
     '<div class="fin"><span>'+(m.net<0?'Salió más de lo que entró':'Quedó disponible')+'</span><b style="color:'+(m.net<0?'#B91C1C':'#15803D')+'">'+money(Math.abs(m.net))+'</b></div>';
   if(el('an_ir')) el('an_ir').addEventListener('click',function(){ el('period').value=m.p; invalidar(); load(m.p); scrollTo(0,0); });
 }

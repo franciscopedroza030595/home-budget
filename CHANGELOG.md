@@ -2,6 +2,9 @@
 
 La versión instalada aparece en el encabezado de la app (en computador).
 
+## hb36 · porcentajes
+- El resumen del año muestra qué parte de lo que entró se fue en gastos y en deuda, en el total y en cada mes.
+
 ## hb35 · el año
 - Inicio termina con el resumen del año: ingresos, gastos, deuda y ahorro por mes, con cifras exactas al tocar cada mes.
 - Guía: sección opcional para actualizar con clasp.
