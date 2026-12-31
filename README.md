@@ -9,11 +9,13 @@ Una app de finanzas del hogar que vive en **tu propia** hoja de cálculo de Goog
 <img src="docs/img/ahorro.png" width="24%" alt="Ahorro">
 </p>
 
+<details><summary>Ver el resumen del año</summary><br><img src="docs/img/anual.png" width="45%" alt="Ingresos, gastos, deuda y ahorro por mes"></details>
+
 *Capturas con un hogar inventado.*
 
-**Qué puedes hacer:** presupuesto por mes, cuentas y bolsillos en pesos y dólares, tarjetas con fechas de corte y compras a cuotas, créditos y simulación de abonos, ahorro por metas, inversiones con precio en vivo, patrimonio y reparto de gastos entre dos personas.
+**Qué puedes hacer:** presupuesto por mes, cuentas y bolsillos en pesos y dólares, tarjetas con fechas de corte y compras a cuotas, créditos y simulación de abonos, ahorro por metas, inversiones con precio en vivo, patrimonio, resumen del año mes a mes y reparto de gastos entre dos personas.
 
-**Contenido:** [Instalar](#instalar) · [Primeros pasos](#primeros-pasos) · [Uso diario](#uso-diario) · [Compartir con tu pareja](#compartir-con-otra-persona) · [Actualizar](#actualizar-a-una-versión-nueva) · [Problemas comunes](#problemas-comunes) · [Privacidad](#privacidad)
+**Contenido:** [Instalar](#instalar) · [Primeros pasos](#primeros-pasos) · [Uso diario](#uso-diario) · [Compartir con tu pareja](#compartir-con-otra-persona) · [Actualizar](#actualizar-a-una-versión-nueva) · [Actualizar con clasp](#opcional-actualizar-con-clasp-para-usuarios-técnicos) · [Problemas comunes](#problemas-comunes) · [Privacidad](#privacidad)
 
 ---
 
@@ -145,6 +147,48 @@ Para quitarle el acceso, deja de compartirle la hoja; puede tardar hasta 10 minu
 4. Recarga la app. La dirección es la misma.
 
 **No** uses "Nueva implementación" para actualizar: crea otra dirección y la de tu celular se queda en la versión vieja. No vuelvas a subir la plantilla: viene vacía.
+
+## Opcional: actualizar con clasp (para usuarios técnicos)
+
+[`clasp`](https://github.com/google/clasp) es la herramienta oficial de Google para subir código a Apps Script desde la terminal. Reemplaza el copiar y pegar **al actualizar**. No la necesitas para usar la app, y la primera instalación se hace igual con los pasos 1 a 7.
+
+**Preparación, una sola vez.** Necesitas [Git](https://git-scm.com) y [Node.js](https://nodejs.org) 20 o superior.
+
+1. Activa la **API de Google Apps Script** en [script.google.com/home/usersettings](https://script.google.com/home/usersettings).
+2. Baja el repositorio, instala clasp e inicia sesión con la cuenta dueña de tu hoja:
+
+   ```bash
+   git clone https://github.com/franciscopedroza030595/home-budget.git
+   cd home-budget
+   npm install -g @google/clasp
+   clasp login
+   ```
+
+3. Copia el **ID de la secuencia de comandos**: Apps Script → ⚙ Configuración del proyecto. Crea en la carpeta un archivo llamado `.clasp.json` con esto:
+
+   ```json
+   { "scriptId": "PEGA_AQUÍ_TU_ID", "scriptExtensions": [".gs", ".js"] }
+   ```
+
+4. Copia el **ID de implementación** de tu app: Apps Script → Implementar → Gestionar implementaciones. Empieza por `AKfyc` y es el mismo código que aparece en tu dirección `/exec`.
+5. Ejecuta `clasp show-file-status`. Deben aparecer solo `Code.gs`, `Index.html` y `appsscript.json`.
+
+**Cada vez que quieras actualizar:**
+
+```bash
+git pull
+clasp push
+clasp update-deployment TU_ID_DE_IMPLEMENTACIÓN -d "versión nueva"
+```
+
+Si pregunta si quieres reemplazar el manifiesto (`appsscript.json`), responde que sí. Después recarga la app; la dirección es la misma.
+
+**Ten cuidado:**
+
+- `clasp push` **reemplaza todo el código** que haya en Apps Script. Si lo modificaste allá, guarda antes una copia.
+- `appsscript.json` trae la zona horaria de Bogotá. Si vives en otra, cámbiala ahí antes de subir.
+- `clasp login` guarda una llave de acceso en `~/.clasprc.json`. No la compartas ni la subas a ningún repositorio. Para cerrar la sesión: `clasp logout`.
+- **Para volver atrás:** `clasp list-versions` muestra las versiones y `clasp update-deployment TU_ID_DE_IMPLEMENTACIÓN -V NÚMERO` publica la que escojas.
 
 ## Problemas comunes
 

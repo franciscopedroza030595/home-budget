@@ -1,0 +1,5 @@
+# clasp solo sube estos archivos
+**/**
+!appsscript.json
+!Code.gs
+!Index.html

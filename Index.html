@@ -351,6 +351,16 @@ font-size:calc(12px + var(--up));font-weight:700;color:var(--mut);cursor:pointer
 .slider{margin:10px 0}
 .slider label{display:flex;justify-content:space-between;font-size:calc(12px + var(--up));font-weight:700;color:var(--mut);margin-bottom:4px}
 .slider input{width:100%;accent-color:var(--accent)}
+.chart.anual{margin-top:10px}.anual svg{display:block;width:100%;height:auto}.anual svg text{font-size:11px;fill:#78716C}
+.anm{cursor:pointer;outline:none}.anm .fondo{fill:transparent}.anm.on .fondo{fill:#F5F0EB}.anm:focus-visible .fondo{stroke:var(--accent);stroke-width:2}
+.anley{display:flex;flex-wrap:wrap;gap:4px 14px;margin-bottom:8px;font-size:calc(12px + var(--up));color:var(--mut)}
+.anley i,.andet i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.anh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:12px 0 4px;font-size:calc(13px + var(--up))}
+.anh span{font-weight:700;font-variant-numeric:tabular-nums}.anh small{font-weight:500;color:var(--mut)}
+.andet{border-bottom:1px solid var(--line);padding-bottom:10px}
+.andet>div:not(.anh){display:flex;justify-content:space-between;gap:10px;padding:4px 0;font-size:calc(13px + var(--up))}
+.andet b{font-variant-numeric:tabular-nums}.andet small{color:var(--mut)}.andet .fin{border-top:1px solid var(--line);margin-top:4px;font-weight:700}
+.anys{display:flex;gap:8px;margin-bottom:10px}.anys .bopt{min-height:40px;min-width:84px}
 .chart{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;box-shadow:var(--sh)}
 .hint{font-size:calc(12px + var(--up));line-height:1.5;color:var(--mut);margin:2px 0 0;padding:9px 11px;border-radius:9px;background:rgba(0,0,0,.035)}
 .hint.warn{background:#FFF1E7;color:#7C2D12}
@@ -446,6 +456,7 @@ color:var(--ink);-webkit-text-fill-color:var(--ink)}   /* sin esto iOS lo pinta 
     <h2>Qué hacer ahora</h2><div class="action" id="action"><p>Cargando…</p></div>
     <h2>Salud financiera</h2><div class="health" id="health"><div class="skeleton" style="height:150px"></div></div>
     <h2>A dónde se fue</h2><div class="list" id="flow"></div>
+    <div id="anual"></div>
   </div>
 
   <div class="pane" id="p-presu">
@@ -796,7 +807,7 @@ function render(d){
     '<span class="bar"><i style="width:'+Math.min(100,Math.abs(x[1])/base*100)+'%"></i></span>'+
     '<span class="amt" style="color:'+(x[1]<0?'#B91C1C':'#1C1917')+'">'+money(x[1])+'</span></div>';}).join('')+
     '<div class="row total"><span class="lbl">Queda disponible</span><span class="amt" style="color:#C2410C">'+money(d.cash)+'</span></div>';
-  renderBudCard(d);
+  renderAnual(d); renderBudCard(d);
   renderAccounts(d); renderCards(d);
   /* si hay una búsqueda activa, no la pisamos con los 10 del tablero */
   if(Q || SCOPE==='todos' || FILTER){ fetchTx(); }
@@ -1323,6 +1334,98 @@ var BTIPOS={Essential:'Esencial',Variable:'Variable',Debt:'Deuda',Savings:'Ahorr
 var BGRUPOS=[['Essential','Gastos esenciales'],['Variable','Gastos variables'],['Debt','Deudas'],
              ['Savings','Ahorro'],['Investment','Inversión'],['Income','Ingresos esperados']];
 var BED=null, BNUEVA='';          // lo que se está editando · categoría a abrir cuando cargue
+/* ── el año en Inicio ──
+   Por mes, dos barras: lo que entró, y al lado en qué se fue (gastos, deuda y
+   ahorro). Tocar un mes muestra sus cifras exactas debajo. */
+var ANIO=null, ANIO_P=null, ANIO_M=null;
+var ACOL={inc:'#2a78d6',gas:'#EA580C',debt:'#7c3aed',aho:'#12906a'};
+function anFila(x){ return {p:x.p, inc:x.inc, gas:x.ess+x.vari+x.unc, debt:x.debt, aho:x.sav+x.inv, net:x.net, x:x}; }
+/* tope del eje: el siguiente número redondo */
+function topeEje(v){ if(!(v>0)) return 1; var e=Math.pow(10,Math.floor(Math.log(v)/Math.LN10)), r=[1,1.5,2,3,4,5,6,8,10].filter(function(k){return k*e>=v;})[0]; return r*e; }
+function ejeTxt(v){ return v>=1e6? '$'+(v/1e6).toLocaleString('es-CO',{maximumFractionDigits:1})+' M' : (v>=1e3? '$'+(v/1e3).toLocaleString('es-CO',{maximumFractionDigits:1})+' mil' : '$'+v); }
+function barra(x,y,w,h,c,redonda){
+  if(h<=0) return ''; var r=redonda?Math.min(4,h,w/2):0;
+  return '<path fill="'+c+'" d="M'+x+' '+(y+h)+'V'+(y+r)+'q0 -'+r+' '+r+' -'+r+'H'+(x+w-r)+'q'+r+' 0 '+r+' '+r+'V'+(y+h)+'z"/>';
+}
+function renderAnual(d){
+  var box=el('anual'); if(!box) return;
+  var todo=(d.anual||[]).map(anFila);
+  if(!todo.length){ box.innerHTML=''; return; }
+  var anios=todo.map(function(m){return m.p.slice(0,4);}).filter(function(a,i,l){return l.indexOf(a)===i;});
+  if(ANIO_P!==d.period){ ANIO_P=d.period; ANIO=String(d.period).slice(0,4); ANIO_M=d.period; }
+  if(anios.indexOf(ANIO)<0) ANIO=anios[anios.length-1];
+  var L=todo.filter(function(m){return m.p.slice(0,4)===ANIO;});
+  if(!L.some(function(m){return m.p===ANIO_M;})) ANIO_M=L[L.length-1].p;
+  var T={inc:0,gas:0,debt:0,aho:0,net:0}; L.forEach(function(m){ for(var k in T) T[k]+=m[k]; });
+  var cap=function(p){ var t=mesDe(p); return t.charAt(0).toUpperCase()+t.slice(1); };
+  var rango=L.length>1?(mesDe(L[0].p)+' a '+mesDe(L[L.length-1].p)):mesDe(L[0].p);
+
+  /* barras */
+  var W=Math.max(300,Math.min(830,(box.clientWidth||362)-30)), H=230, x0=46, y0=H-24, yT=12;
+  var mx=topeEje(Math.max.apply(null,L.map(function(m){ return Math.max(m.inc, Math.max(0,m.gas)+Math.max(0,m.debt)+Math.max(0,m.aho)); })));
+  var Y=function(v){ return (y0-yT)*v/mx; }, slot=(W-x0)/L.length, bw=Math.min(24,(slot-8)/2);
+  var g=[0,.5,1].map(function(f){ var y=y0-Y(mx*f);
+    return '<line x1="'+x0+'" x2="'+W+'" y1="'+y+'" y2="'+y+'" stroke="#E7E0D9"/><text x="'+(x0-6)+'" y="'+(y+4)+'" text-anchor="end">'+ejeTxt(mx*f)+'</text>'; }).join('');
+  g+=L.map(function(m,i){
+    var cx=x0+slot*(i+.5), y=y0, s='', seg=['gas','debt','aho'].filter(function(k){return m[k]>0;});
+    s+=barra(cx-bw-1,y0-Y(m.inc),bw,Y(m.inc),ACOL.inc,true);
+    seg.forEach(function(k,j){ var h=Y(m[k]), hueco=j?2:0; y-=h; s+=barra(cx+1,y,bw,Math.max(0,h-hueco),ACOL[k],j===seg.length-1); });
+    return '<g class="anm" data-am="'+m.p+'" role="button" tabindex="0" aria-label="'+cap(m.p)+': ingresos '+money(m.inc)+', gastos '+money(m.gas)+', deuda '+money(m.debt)+', ahorro '+money(m.aho)+'">'+
+      '<rect class="fondo" x="'+(x0+slot*i+1)+'" y="4" width="'+(slot-2)+'" height="'+(H-4)+'" rx="8"/>'+s+
+      '<text x="'+cx+'" y="'+(H-7)+'" text-anchor="middle">'+mesDe(m.p).slice(0,3)+'</text></g>'; }).join('');
+  var ley=[['inc','Ingresos'],['gas','Gastos'],['debt','Deuda'],['aho','Ahorro e inversión']].map(function(k){
+    return '<span><i style="background:'+ACOL[k[0]]+'"></i>'+k[1]+'</span>'; }).join('');
+
+  /* ahorro acumulado del año */
+  var ac=0, P=L.map(function(m){ ac+=m.aho; return ac; }), H2=112, lin='';
+  if(L.length>1 && P[P.length-1]>0){
+    var m2=topeEje(Math.max.apply(null,P)), b2=H2-22, X2=function(i){return x0+slot*(i+.5);}, Y2=function(v){return b2-(b2-14)*Math.max(0,v)/m2;};
+    var pts=P.map(function(v,i){return X2(i)+' '+Y2(v);});
+    lin='<div class="anh"><b>Ahorro e inversión acumulado</b><span>'+money(ac)+'</span></div>'+
+      '<svg viewBox="0 0 '+W+' '+H2+'" role="img" aria-label="Ahorro e inversión acumulado: '+money(ac)+'">'+
+      [0,1].map(function(f){ var y=Y2(m2*f); return '<line x1="'+x0+'" x2="'+W+'" y1="'+y+'" y2="'+y+'" stroke="#E7E0D9"/><text x="'+(x0-6)+'" y="'+(y+4)+'" text-anchor="end">'+ejeTxt(m2*f)+'</text>'; }).join('')+
+      '<path d="M'+pts.join('L')+'L'+X2(L.length-1)+' '+b2+'L'+X2(0)+' '+b2+'z" fill="'+ACOL.aho+'" opacity=".1"/>'+
+      '<path d="M'+pts.join('L')+'" fill="none" stroke="'+ACOL.aho+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'+
+      P.map(function(v,i){ return '<circle cx="'+X2(i)+'" cy="'+Y2(v)+'" r="4" fill="'+ACOL.aho+'" stroke="#fff" stroke-width="2"><title>'+cap(L[i].p)+': '+money(v)+'</title></circle>'+
+        '<text x="'+X2(i)+'" y="'+(H2-5)+'" text-anchor="middle">'+mesDe(L[i].p).slice(0,3)+'</text>'; }).join('')+'</svg>';
+  }
+
+  /* lo que cuenta el año */
+  var hoy=today().slice(0,7), cerr=L.filter(function(m){return m.p<hoy;}), base=cerr.length?cerr:L;
+  var may=function(k){ return L.reduce(function(a,b){return b[k]>a[k]?b:a;}); }, ma=may('aho'), mg=may('gas');
+  var fila=function(t,s,v,c){ return '<div class="row"><span class="lbl">'+t+(s?'<div class="sub">'+s+'</div>':'')+'</span><span class="amt"'+(c?' style="color:'+c+'"':'')+'>'+v+'</span></div>'; };
+  var de100=function(v){ return T.inc>0?'$'+(v/T.inc*100).toFixed(1).replace('.',','):'—'; };
+  var dato=(T.inc>0?fila('De cada $100 que entraron','gastos '+de100(T.gas)+' · deuda '+de100(T.debt)+' · ahorro '+de100(T.aho),(T.net<0?'faltaron ':'sobraron ')+de100(Math.abs(T.net))):'')+
+    fila('Gasto promedio por mes',cerr.length?('sin contar el mes en curso'):'',money(base.reduce(function(a,m){return a+m.gas;},0)/base.length))+
+    (L.length>1?(ma.aho>0?fila('Mes que más ahorraron',cap(ma.p),money(ma.aho),'#15803D'):'')+fila('Mes con más gastos',cap(mg.p),money(mg.gas)):'');
+
+  box.innerHTML='<h2>El año '+ANIO+' · '+rango+'</h2>'+
+    (anios.length>1?'<div class="anys">'+anios.map(function(a){return '<button type="button" class="bopt'+(a===ANIO?' on':'')+'" data-ay="'+a+'" aria-pressed="'+(a===ANIO)+'">'+a+'</button>';}).join('')+'</div>':'')+
+    '<div class="grid">'+kpi('Ingresos',money(T.inc),'','en '+L.length+(L.length===1?' mes':' meses'))+kpi('Gastos',money(T.gas),'','esenciales y variables')+
+      kpi('Pago de deuda',money(T.debt),'','créditos')+kpi('Ahorro e inversión',money(T.aho),'pos',T.inc>0?(pct(T.aho/T.inc)+' de lo que entró'):'')+'</div>'+
+    '<div class="chart anual"><div class="anley">'+ley+'</div><svg viewBox="0 0 '+W+' '+H+'" role="group" aria-label="Ingresos y salidas por mes">'+g+'</svg>'+
+      '<div class="andet" id="andet" aria-live="polite"></div>'+lin+'</div>'+
+    '<div class="list" style="margin-top:10px">'+dato+'</div>';
+  anDetalle(L);
+  [].forEach.call(box.querySelectorAll('[data-ay]'),function(b){ b.addEventListener('click',function(){ ANIO=b.dataset.ay; ANIO_M=null; renderAnual(DATA); }); });
+  [].forEach.call(box.querySelectorAll('.anm'),function(q){
+    var ver=function(){ if(ANIO_M!==q.dataset.am){ ANIO_M=q.dataset.am; anDetalle(L); } };
+    q.addEventListener('click',ver); q.addEventListener('focus',ver);
+    q.addEventListener('pointerenter',function(e){ if(e.pointerType==='mouse') ver(); });
+  });
+}
+function anDetalle(L){
+  var m=L.filter(function(q){return q.p===ANIO_M;})[0]; if(!m) return;
+  [].forEach.call(document.querySelectorAll('#anual .anm'),function(q){ q.classList.toggle('on',q.dataset.am===m.p); });
+  var f=function(k,t,v,s){ return '<div><span>'+(k?'<i style="background:'+ACOL[k]+'"></i>':'')+t+(s?' <small>'+s+'</small>':'')+'</span><b>'+money(v)+'</b></div>'; };
+  var t=mesDe(m.p);
+  el('andet').innerHTML='<div class="anh"><b>'+t.charAt(0).toUpperCase()+t.slice(1)+(m.p===today().slice(0,7)?' <small>en curso</small>':'')+'</b>'+
+      (m.p!==DATA.period?'<button type="button" class="link" id="an_ir">Abrir este mes</button>':'')+'</div>'+
+    f('inc','Ingresos',m.inc)+f('gas','Gastos',m.gas)+f('debt','Deuda',m.debt)+f('aho','Ahorro e inversión',m.aho,m.inc>0?pct(m.aho/m.inc):'')+
+    '<div class="fin"><span>'+(m.net<0?'Salió más de lo que entró':'Quedó disponible')+'</span><b style="color:'+(m.net<0?'#B91C1C':'#15803D')+'">'+money(Math.abs(m.net))+'</b></div>';
+  if(el('an_ir')) el('an_ir').addEventListener('click',function(){ el('period').value=m.p; invalidar(); load(m.p); scrollTo(0,0); });
+}
+var ANW=0; window.addEventListener('resize',function(){ var b=el('anual'); if(DATA&&b&&b.clientWidth&&b.clientWidth!==ANW){ ANW=b.clientWidth; renderAnual(DATA); } });
 function mesDe(p){
   var m=String(p||'').match(/^(\d{4})-(\d{2})$/);
   return m?['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'][Number(m[2])-1]:String(p||'');

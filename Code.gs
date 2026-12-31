@@ -148,7 +148,7 @@ const TRF='↔ Transfer', PAY='💳 Card Payment';
 
 /* Sello de versión: se muestra en la app para saber qué código está desplegado.
    Si la app no muestra este mismo texto, estás viendo una versión vieja. */
-const BUILD='hb34 · publicación';
+const BUILD='hb35 · el año';
 
 /* Sin addMetaTag. La excepción no la lanza la llamada sino el renderizado
    posterior, así que un try/catch no la puede atrapar: la única salida es
@@ -589,6 +589,14 @@ function getDashboard(period){
   }
   return conMemo_(function(){ return dashboard_(); });
 }
+/* Un renglón por mes para "El año" en Inicio. Sale de las mismas filas de _calc
+   que el resumen, así que los dos siempre coinciden. Los meses sin movimientos
+   propios no van: pueden traer solo cuotas futuras de compras ya hechas. */
+function anual_(rows){
+  return rows.filter(function(r){ return r[0] && num_(r[12])>0 && (num_(r[1])||num_(r[8])); })
+    .map(function(r){ return {p:per_(r[0]), inc:num_(r[1]), ess:num_(r[2]), vari:num_(r[3]), debt:num_(r[4]),
+      sav:num_(r[5]), inv:num_(r[6]), unc:num_(r[7]), out:num_(r[8]), net:num_(r[9])}; });
+}
 function dashboard_(){
   const ss=SS(), dash=ss.getSheetByName(S.dash);
   try{ ensureCuotaPagada_(ss); }catch(e){}      // sin permiso de edición se sigue mostrando
@@ -704,7 +712,8 @@ function dashboard_(){
     instLedger:instLedger_(p),
     transfers:transferCheck_(p),
     recent:rec.items,recentTotal:rec.total,recentMore:rec.more,
-    laterPeriods:laterPeriodAdj_(p)
+    laterPeriods:laterPeriodAdj_(p),
+    anual:anual_(rows)
   };
 }
 

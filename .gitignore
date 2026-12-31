@@ -5,3 +5,4 @@
 personal/
 *.xlsx
 !plantilla/Home-Budget-plantilla.xlsx
+.implementacion

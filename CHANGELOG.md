@@ -2,6 +2,10 @@
 
 La versión instalada aparece en el encabezado de la app (en computador).
 
+## hb35 · el año
+- Inicio termina con el resumen del año: ingresos, gastos, deuda y ahorro por mes, con cifras exactas al tocar cada mes.
+- Guía: sección opcional para actualizar con clasp.
+
 ## hb34 · publicación
 - Primera versión en GitHub, con plantilla y guía de instalación.
 - "Actualizar hoja" ya no repite la sección de reembolsos en Notes.
