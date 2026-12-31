@@ -360,6 +360,7 @@ font-size:calc(12px + var(--up));font-weight:700;color:var(--mut);cursor:pointer
 .andet{border-bottom:1px solid var(--line);padding-bottom:10px}
 .andet>div:not(.anh){display:flex;justify-content:space-between;gap:10px;padding:4px 0;font-size:calc(13px + var(--up))}
 .andet b{font-variant-numeric:tabular-nums}.andet small{color:var(--mut)}.andet .fin{border-top:1px solid var(--line);margin-top:4px;font-weight:700}
+html:not(.movil) #anual .grid{grid-template-columns:repeat(3,1fr)}
 .anys{display:flex;gap:8px;margin-bottom:10px}.anys .bopt{min-height:40px;min-width:84px}
 .chart{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;box-shadow:var(--sh)}
 .hint{font-size:calc(12px + var(--up));line-height:1.5;color:var(--mut);margin:2px 0 0;padding:9px 11px;border-radius:9px;background:rgba(0,0,0,.035)}
@@ -1336,10 +1337,10 @@ var BGRUPOS=[['Essential','Gastos esenciales'],['Variable','Gastos variables'],[
 var BED=null, BNUEVA='';          // lo que se está editando · categoría a abrir cuando cargue
 /* ── el año en Inicio ──
    Por mes, dos barras: lo que entró, y al lado en qué se fue (gastos, deuda y
-   ahorro). Tocar un mes muestra sus cifras exactas debajo. */
+   ahorro e inversión). Tocar un mes muestra sus cifras exactas debajo. */
 var ANIO=null, ANIO_P=null, ANIO_M=null;
-var ACOL={inc:'#2a78d6',gas:'#EA580C',debt:'#7c3aed',aho:'#12906a'};
-function anFila(x){ return {p:x.p, inc:x.inc, gas:x.ess+x.vari+x.unc, debt:x.debt, aho:x.sav+x.inv, net:x.net, x:x}; }
+var ACOL={inc:'#2a78d6',gas:'#EA580C',debt:'#7c3aed',sav:'#12906a',inv:'#b8860b'};
+function anFila(x){ return {p:x.p, inc:x.inc, gas:x.ess+x.vari+x.unc, debt:x.debt, sav:x.sav, inv:x.inv, net:x.net}; }
 /* tope del eje: el siguiente número redondo */
 function topeEje(v){ if(!(v>0)) return 1; var e=Math.pow(10,Math.floor(Math.log(v)/Math.LN10)), r=[1,1.5,2,3,4,5,6,8,10].filter(function(k){return k*e>=v;})[0]; return r*e; }
 function ejeTxt(v){ return v>=1e6? '$'+(v/1e6).toLocaleString('es-CO',{maximumFractionDigits:1})+' M' : (v>=1e3? '$'+(v/1e3).toLocaleString('es-CO',{maximumFractionDigits:1})+' mil' : '$'+v); }
@@ -1356,54 +1357,56 @@ function renderAnual(d){
   if(anios.indexOf(ANIO)<0) ANIO=anios[anios.length-1];
   var L=todo.filter(function(m){return m.p.slice(0,4)===ANIO;});
   if(!L.some(function(m){return m.p===ANIO_M;})) ANIO_M=L[L.length-1].p;
-  var T={inc:0,gas:0,debt:0,aho:0,net:0}; L.forEach(function(m){ for(var k in T) T[k]+=m[k]; });
+  var T={inc:0,gas:0,debt:0,sav:0,inv:0,net:0}; L.forEach(function(m){ for(var k in T) T[k]+=m[k]; });
   var cap=function(p){ var t=mesDe(p); return t.charAt(0).toUpperCase()+t.slice(1); };
   var rango=L.length>1?(mesDe(L[0].p)+' a '+mesDe(L[L.length-1].p)):mesDe(L[0].p);
 
   /* barras */
   var W=Math.max(300,Math.min(830,(box.clientWidth||362)-30)), H=230, x0=46, y0=H-24, yT=12;
-  var mx=topeEje(Math.max.apply(null,L.map(function(m){ return Math.max(m.inc, Math.max(0,m.gas)+Math.max(0,m.debt)+Math.max(0,m.aho)); })));
+  var mx=topeEje(Math.max.apply(null,L.map(function(m){ return Math.max(m.inc, Math.max(0,m.gas)+Math.max(0,m.debt)+Math.max(0,m.sav)+Math.max(0,m.inv)); })));
   var Y=function(v){ return (y0-yT)*v/mx; }, slot=(W-x0)/L.length, bw=Math.min(24,(slot-8)/2);
   var g=[0,.5,1].map(function(f){ var y=y0-Y(mx*f);
     return '<line x1="'+x0+'" x2="'+W+'" y1="'+y+'" y2="'+y+'" stroke="#E7E0D9"/><text x="'+(x0-6)+'" y="'+(y+4)+'" text-anchor="end">'+ejeTxt(mx*f)+'</text>'; }).join('');
   g+=L.map(function(m,i){
-    var cx=x0+slot*(i+.5), y=y0, s='', seg=['gas','debt','aho'].filter(function(k){return m[k]>0;});
+    var cx=x0+slot*(i+.5), y=y0, s='', seg=['gas','debt','sav','inv'].filter(function(k){return m[k]>0;});
     s+=barra(cx-bw-1,y0-Y(m.inc),bw,Y(m.inc),ACOL.inc,true);
     seg.forEach(function(k,j){ var h=Y(m[k]), hueco=j?2:0; y-=h; s+=barra(cx+1,y,bw,Math.max(0,h-hueco),ACOL[k],j===seg.length-1); });
-    return '<g class="anm" data-am="'+m.p+'" role="button" tabindex="0" aria-label="'+cap(m.p)+': ingresos '+money(m.inc)+', gastos '+money(m.gas)+', deuda '+money(m.debt)+', ahorro '+money(m.aho)+'">'+
+    return '<g class="anm" data-am="'+m.p+'" role="button" tabindex="0" aria-label="'+cap(m.p)+': ingresos '+money(m.inc)+', gastos '+money(m.gas)+', deuda '+money(m.debt)+', ahorro '+money(m.sav)+', inversión '+money(m.inv)+'">'+
       '<rect class="fondo" x="'+(x0+slot*i+1)+'" y="4" width="'+(slot-2)+'" height="'+(H-4)+'" rx="8"/>'+s+
       '<text x="'+cx+'" y="'+(H-7)+'" text-anchor="middle">'+mesDe(m.p).slice(0,3)+'</text></g>'; }).join('');
-  var ley=[['inc','Ingresos'],['gas','Gastos'],['debt','Deuda'],['aho','Ahorro e inversión']].map(function(k){
+  var ley=[['inc','Ingresos'],['gas','Gastos'],['debt','Deuda'],['sav','Ahorro'],['inv','Inversión']].map(function(k){
     return '<span><i style="background:'+ACOL[k[0]]+'"></i>'+k[1]+'</span>'; }).join('');
 
-  /* ahorro acumulado del año */
-  var ac=0, P=L.map(function(m){ ac+=m.aho; return ac; }), H2=112, lin='';
-  if(L.length>1 && P[P.length-1]>0){
-    var m2=topeEje(Math.max.apply(null,P)), b2=H2-22, X2=function(i){return x0+slot*(i+.5);}, Y2=function(v){return b2-(b2-14)*Math.max(0,v)/m2;};
-    var pts=P.map(function(v,i){return X2(i)+' '+Y2(v);});
-    lin='<div class="anh"><b>Ahorro e inversión acumulado</b><span>'+money(ac)+'</span></div>'+
-      '<svg viewBox="0 0 '+W+' '+H2+'" role="img" aria-label="Ahorro e inversión acumulado: '+money(ac)+'">'+
+  /* ahorro e inversión acumulados: una línea para cada uno */
+  var H2=122, lin='', AC=[['sav','Ahorro'],['inv','Inversión']].map(function(k){
+    var ac=0; return {k:k[0], n:k[1], v:L.map(function(m){ ac+=m[k[0]]; return ac; }), t:T[k[0]]}; }).filter(function(s){return s.t>0;});
+  if(L.length>1 && AC.length){
+    var m2=topeEje(Math.max.apply(null,AC.map(function(s){return Math.max.apply(null,s.v);}))), b2=H2-22;
+    var X2=function(i){return x0+slot*(i+.5);}, Y2=function(v){return b2-(b2-14)*Math.max(0,v)/m2;};
+    lin='<div class="anh"><b>Acumulado del año</b></div><div class="anley">'+AC.map(function(s){
+        return '<span><i style="background:'+ACOL[s.k]+'"></i>'+s.n+' <b>'+money(s.t)+'</b></span>'; }).join('')+'</div>'+
+      '<svg viewBox="0 0 '+W+' '+H2+'" role="img" aria-label="Acumulado del año: '+AC.map(function(s){return s.n+' '+money(s.t);}).join(', ')+'">'+
       [0,1].map(function(f){ var y=Y2(m2*f); return '<line x1="'+x0+'" x2="'+W+'" y1="'+y+'" y2="'+y+'" stroke="#E7E0D9"/><text x="'+(x0-6)+'" y="'+(y+4)+'" text-anchor="end">'+ejeTxt(m2*f)+'</text>'; }).join('')+
-      '<path d="M'+pts.join('L')+'L'+X2(L.length-1)+' '+b2+'L'+X2(0)+' '+b2+'z" fill="'+ACOL.aho+'" opacity=".1"/>'+
-      '<path d="M'+pts.join('L')+'" fill="none" stroke="'+ACOL.aho+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'+
-      P.map(function(v,i){ return '<circle cx="'+X2(i)+'" cy="'+Y2(v)+'" r="4" fill="'+ACOL.aho+'" stroke="#fff" stroke-width="2"><title>'+cap(L[i].p)+': '+money(v)+'</title></circle>'+
-        '<text x="'+X2(i)+'" y="'+(H2-5)+'" text-anchor="middle">'+mesDe(L[i].p).slice(0,3)+'</text>'; }).join('')+'</svg>';
+      AC.map(function(s){ return '<path d="M'+s.v.map(function(v,i){return X2(i)+' '+Y2(v);}).join('L')+'" fill="none" stroke="'+ACOL[s.k]+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'+
+        s.v.map(function(v,i){ return '<circle cx="'+X2(i)+'" cy="'+Y2(v)+'" r="4" fill="'+ACOL[s.k]+'" stroke="#fff" stroke-width="2"><title>'+s.n+' a '+mesDe(L[i].p)+': '+money(v)+'</title></circle>'; }).join(''); }).join('')+
+      L.map(function(m,i){ return '<text x="'+X2(i)+'" y="'+(H2-5)+'" text-anchor="middle">'+mesDe(m.p).slice(0,3)+'</text>'; }).join('')+'</svg>';
   }
 
   /* lo que cuenta el año */
   var hoy=today().slice(0,7), cerr=L.filter(function(m){return m.p<hoy;}), base=cerr.length?cerr:L;
-  var may=function(k){ return L.reduce(function(a,b){return b[k]>a[k]?b:a;}); }, ma=may('aho'), mg=may('gas');
+  var may=function(k){ return L.reduce(function(a,b){return b[k]>a[k]?b:a;}); }, ma=may('sav'), mi=may('inv'), mg=may('gas');
   var fila=function(t,s,v,c){ return '<div class="row"><span class="lbl">'+t+(s?'<div class="sub">'+s+'</div>':'')+'</span><span class="amt"'+(c?' style="color:'+c+'"':'')+'>'+v+'</span></div>'; };
   var de100=function(v){ return T.inc>0?'$'+(v/T.inc*100).toFixed(1).replace('.',','):'—'; };
-  var dato=(T.inc>0?fila('De cada $100 que entraron','gastos '+de100(T.gas)+' · deuda '+de100(T.debt)+' · ahorro '+de100(T.aho),(T.net<0?'faltaron ':'sobraron ')+de100(Math.abs(T.net))):'')+
+  var dato=(T.inc>0?fila('De cada $100 que entraron','gastos '+de100(T.gas)+' · deuda '+de100(T.debt)+' · ahorro '+de100(T.sav)+' · inversión '+de100(T.inv),(T.net<0?'faltaron ':'sobraron ')+de100(Math.abs(T.net))):'')+
     fila('Gasto promedio por mes',cerr.length?('sin contar el mes en curso'):'',money(base.reduce(function(a,m){return a+m.gas;},0)/base.length))+
-    (L.length>1?(ma.aho>0?fila('Mes que más ahorraron',cap(ma.p),money(ma.aho),'#15803D'):'')+fila('Mes con más gastos',cap(mg.p),money(mg.gas)):'');
+    (L.length>1?(ma.sav>0?fila('Mes que más ahorraron',cap(ma.p),money(ma.sav),'#15803D'):'')+(mi.inv>0?fila('Mes que más invirtieron',cap(mi.p),money(mi.inv),'#15803D'):'')+fila('Mes con más gastos',cap(mg.p),money(mg.gas)):'');
 
   var parte=function(v){ return T.inc>0?(pct(v/T.inc)+' de lo que entró'):''; };
   box.innerHTML='<h2>El año '+ANIO+' · '+rango+'</h2>'+
     (anios.length>1?'<div class="anys">'+anios.map(function(a){return '<button type="button" class="bopt'+(a===ANIO?' on':'')+'" data-ay="'+a+'" aria-pressed="'+(a===ANIO)+'">'+a+'</button>';}).join('')+'</div>':'')+
     '<div class="grid">'+kpi('Ingresos',money(T.inc),'','en '+L.length+(L.length===1?' mes':' meses'))+kpi('Gastos',money(T.gas),'',parte(T.gas))+
-      kpi('Pago de deuda',money(T.debt),'',parte(T.debt))+kpi('Ahorro e inversión',money(T.aho),'pos',parte(T.aho))+'</div>'+
+      kpi('Pago de deuda',money(T.debt),'',parte(T.debt))+kpi('Ahorro',money(T.sav),'pos',parte(T.sav))+kpi('Inversión',money(T.inv),'pos',parte(T.inv))+
+      (T.net<0?kpi('Faltó',money(-T.net),'neg','salió más de lo que entró'):kpi('Quedó disponible',money(T.net),'',parte(T.net)))+'</div>'+
     '<div class="chart anual"><div class="anley">'+ley+'</div><svg viewBox="0 0 '+W+' '+H+'" role="group" aria-label="Ingresos y salidas por mes">'+g+'</svg>'+
       '<div class="andet" id="andet" aria-live="polite"></div>'+lin+'</div>'+
     '<div class="list" style="margin-top:10px">'+dato+'</div>';
@@ -1422,8 +1425,8 @@ function anDetalle(L){
   var t=mesDe(m.p), q=function(v){ return m.inc>0?pct(v/m.inc):''; };      // parte de lo que entró ese mes
   el('andet').innerHTML='<div class="anh"><b>'+t.charAt(0).toUpperCase()+t.slice(1)+(m.p===today().slice(0,7)?' <small>en curso</small>':'')+'</b>'+
       (m.p!==DATA.period?'<button type="button" class="link" id="an_ir">Abrir este mes</button>':'')+'</div>'+
-    f('inc','Ingresos',m.inc)+f('gas','Gastos',m.gas,q(m.gas))+f('debt','Deuda',m.debt,q(m.debt))+f('aho','Ahorro e inversión',m.aho,q(m.aho))+
-    '<div class="fin"><span>'+(m.net<0?'Salió más de lo que entró':'Quedó disponible')+'</span><b style="color:'+(m.net<0?'#B91C1C':'#15803D')+'">'+money(Math.abs(m.net))+'</b></div>';
+    f('inc','Ingresos',m.inc)+f('gas','Gastos',m.gas,q(m.gas))+f('debt','Deuda',m.debt,q(m.debt))+f('sav','Ahorro',m.sav,q(m.sav))+f('inv','Inversión',m.inv,q(m.inv))+
+    '<div class="fin"><span>'+(m.net<0?'Salió más de lo que entró':'Quedó disponible')+(m.net>0&&m.inc>0?' <small>'+q(m.net)+'</small>':'')+'</span><b style="color:'+(m.net<0?'#B91C1C':'#15803D')+'">'+money(Math.abs(m.net))+'</b></div>';
   if(el('an_ir')) el('an_ir').addEventListener('click',function(){ el('period').value=m.p; invalidar(); load(m.p); scrollTo(0,0); });
 }
 var ANW=0; window.addEventListener('resize',function(){ var b=el('anual'); if(DATA&&b&&b.clientWidth&&b.clientWidth!==ANW){ ANW=b.clientWidth; renderAnual(DATA); } });

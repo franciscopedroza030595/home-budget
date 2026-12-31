@@ -2,6 +2,9 @@
 
 La versión instalada aparece en el encabezado de la app (en computador).
 
+## hb37 · ahorro e inversión
+- El resumen del año muestra el ahorro y la inversión por separado, cada uno con su porcentaje, su color y su línea acumulada. También muestra cuánto quedó disponible.
+
 ## hb36 · porcentajes
 - El resumen del año muestra qué parte de lo que entró se fue en gastos y en deuda, en el total y en cada mes.
 
