@@ -459,7 +459,6 @@ color:var(--ink);-webkit-text-fill-color:var(--ink)}   /* sin esto iOS lo pinta 
     <div class="grid" id="kpis"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
     <h2>Qué hacer ahora</h2><div class="action" id="action"><p>Cargando…</p></div>
     <h2>Salud financiera</h2><div class="health" id="health"><div class="skeleton" style="height:150px"></div></div>
-    <h2>A dónde se fue</h2><div class="list" id="flow"></div>
     <div id="anual"></div>
   </div>
 
@@ -748,8 +747,8 @@ function renderHero(d){
   var mes='<div class="card mes"><div class="k">El mes · '+esc(d.period||'')+'</div>'+
     '<div class="fila"><span class="l">Ingresos</span><span class="a">'+money(d.income)+'</span></div>'+
     '<div class="fila"><span class="l">Gastos<small>esenciales + variables</small></span><span class="a">'+money(gas)+'</span></div>'+
-    '<div class="fila"><span class="l">Flujo del mes<small>ingresos menos todo lo que salió: gastos, deudas y ahorro</small></span>'+
-      '<span class="a" style="color:'+((d.cash||0)>=0?'var(--pos)':'var(--neg)')+'">'+money(d.cash)+'</span></div>'+
+    '<div class="fila"><span class="l">'+((d.cash||0)<0?'Salió más de lo que entró':'Quedó disponible')+'<small>ingresos menos todo lo que salió: gastos, deudas y ahorro</small></span>'+
+      '<span class="a" style="color:'+((d.cash||0)>=0?'var(--pos)':'var(--neg)')+'">'+money(Math.abs(d.cash||0))+'</span></div>'+
     (seg.length?'<div class="barra">'+seg.map(function(x){return '<i style="width:'+(x[1]/base*100)+'%;background:'+x[2]+'"></i>';}).join('')+'</div>'+
       '<div class="ley">'+seg.map(function(x){return '<span>'+x[0]+' '+pc(x[1])+'%</span>';}).join('')+'</div>':'')+
   '</div>';
@@ -804,13 +803,6 @@ function render(d){
     var b=el('pesc'); b.classList.toggle('on');
     this.textContent=b.classList.contains('on')?'ocultar':'¿cómo se calcula?';
   });
-  var steps=[['Ingresos',d.income],['Gastos esenciales',-d.essential],['Pago de deuda',-d.debt],
-             ['Ahorro e inversión del mes',-d.savings],['Gasto discrecional',-d.variable],['Sin clasificar',-d.uncat]];
-  var base=d.income||1;
-  el('flow').innerHTML=steps.map(function(x){return '<div class="row"><span class="lbl">'+x[0]+'</span>'+
-    '<span class="bar"><i style="width:'+Math.min(100,Math.abs(x[1])/base*100)+'%"></i></span>'+
-    '<span class="amt" style="color:'+(x[1]<0?'#B91C1C':'#1C1917')+'">'+money(x[1])+'</span></div>';}).join('')+
-    '<div class="row total"><span class="lbl">Queda disponible</span><span class="amt" style="color:#C2410C">'+money(d.cash)+'</span></div>';
   renderAnual(d); renderBudCard(d);
   renderAccounts(d); renderCards(d);
   /* si hay una búsqueda activa, no la pisamos con los 10 del tablero */

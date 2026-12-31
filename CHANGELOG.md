@@ -2,6 +2,10 @@
 
 La versión instalada aparece en el encabezado de la app (en computador).
 
+## hb39 · inicio más corto
+- Se quitó "A dónde se fue" de Inicio: repetía lo que ya muestran el presupuesto total, "El mes" y "El año".
+- "Flujo del mes" ahora se llama "Quedó disponible", igual que en "El año".
+
 ## hb38 · presupuesto total
 - La primera tarjeta de Inicio compara todo el presupuesto con lo que ya salió, y desglosa gastos esenciales, variables, deudas, ahorro e inversión.
 
