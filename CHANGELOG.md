@@ -2,6 +2,9 @@
 
 La versión instalada aparece en el encabezado de la app (en computador).
 
+## hb38 · presupuesto total
+- La primera tarjeta de Inicio compara todo el presupuesto con lo que ya salió, y desglosa gastos esenciales, variables, deudas, ahorro e inversión.
+
 ## hb37 · ahorro e inversión
 - El resumen del año muestra el ahorro y la inversión por separado, cada uno con su porcentaje, su color y su línea acumulada. También muestra cuánto quedó disponible.
 

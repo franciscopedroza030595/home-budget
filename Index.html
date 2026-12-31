@@ -361,6 +361,9 @@ font-size:calc(12px + var(--up));font-weight:700;color:var(--mut);cursor:pointer
 .andet>div:not(.anh){display:flex;justify-content:space-between;gap:10px;padding:4px 0;font-size:calc(13px + var(--up))}
 .andet b{font-variant-numeric:tabular-nums}.andet small{color:var(--mut)}.andet .fin{border-top:1px solid var(--line);margin-top:4px;font-weight:700}
 html:not(.movil) #anual .grid{grid-template-columns:repeat(3,1fr)}
+.bpar{margin-top:12px}.bpar>div{padding:8px 0;border-top:1px solid var(--line)}
+.bpar .l1,.bpar .l2{display:flex;justify-content:space-between;gap:10px;font-variant-numeric:tabular-nums}
+.bpar .l1{font-size:calc(14px + var(--up))}.bpar .l2{font-size:calc(12px + var(--up));color:var(--mut)}
 .anys{display:flex;gap:8px;margin-bottom:10px}.anys .bopt{min-height:40px;min-width:84px}
 .chart{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;box-shadow:var(--sh)}
 .hint{font-size:calc(12px + var(--up));line-height:1.5;color:var(--mut);margin:2px 0 0;padding:9px 11px;border-radius:9px;background:rgba(0,0,0,.035)}
@@ -1437,11 +1440,16 @@ function mesDe(p){
 function irA(t){ var b=el('tabs').querySelector('[data-t="'+t+'"]'); if(b) b.click(); }
 function bmsg(t,k){var m=el('bmsg');m.innerHTML=t||'';m.className='msg'+(t?' on '+(k||'ok'):'');}
 
-/* Tarjeta de Inicio: solo gastos (esenciales y variables), igual que el neto de Cierre.
-   Deuda y ahorro no se "gastan", y abonar de más no es pasarse. */
+/* Tarjeta de Inicio: el presupuesto completo, y debajo cada parte con lo suyo.
+   El rojo es solo para gastos: abonar o ahorrar de más no es pasarse. */
+function parteBud(n,van,plan,st,mal){
+  return '<div><span class="l1"><span>'+n+'</span><b>'+money(van)+'</b></span><span class="l2"><span>'+(plan?('de '+money(plan)):'sin presupuesto')+'</span>'+
+    '<span'+(mal?' style="color:var(--neg)"':'')+'>'+st+'</span></span></div>';
+}
 function renderBudCard(d){
   var L=(d.budget||[]), G=L.filter(function(r){return r.type==='Essential'||r.type==='Variable';});
-  var plan=0,gas=0; G.forEach(function(r){plan+=r.budget;gas+=r.actual;});
+  var plan=0,gas=0; L.forEach(function(r){plan+=r.budget;gas+=r.actual;});
+  var sc=d.uncat||0; gas+=sc;                         // lo que falta clasificar también salió
   var mes=mesDe(d.period), hay=L.some(function(r){return r.budget>0;});
   if(!hay){
     el('budcard').innerHTML='<div class="card"><div class="k">Presupuesto de '+esc(mes)+'</div>'+
@@ -1451,10 +1459,18 @@ function renderBudCard(d){
   }
   var q=plan-gas, p=plan>0?gas/plan:(gas>0?1:0);
   var mal=G.filter(function(r){return r.actual-r.budget>=1;}).sort(function(a,b){return (b.actual-b.budget)-(a.actual-a.budget);});
-  el('budcard').innerHTML='<div class="card"><div class="k">Presupuesto de '+esc(mes)+'</div>'+
-    '<div class="dr"><div class="big '+(q<0?'neg':'')+'">'+(q<0?'Pasados por ':'Quedan ')+money(Math.abs(q))+'</div>'+
-    '<div class="sub">gastado '+money(gas)+' de '+money(plan)+' · gastos esenciales y variables</div></div>'+
-    '<span class="bar" style="display:block;width:100%;height:8px;margin-top:12px"><i class="'+(p>1.05?'over':(p>1?'warn':'ok'))+'" style="width:'+Math.min(100,p*100)+'%"></i></span>'+
+  var malo=G.reduce(function(a,r){return a+r.actual-r.budget;},sc)>=1, pas=q<=-1;
+  var lin=BGRUPOS.filter(function(g){return g[0]!=='Income';}).map(function(g){
+    var b=0,a=0; L.forEach(function(r){ if(r.type===g[0]){b+=r.budget;a+=r.actual;} });
+    if(!b&&!a) return '';
+    var x=b-a, gs=(g[0]==='Essential'||g[0]==='Variable');
+    return parteBud(g[1],a,b,x<=-1?(gs?('pasados por '+money(-x)):(money(-x)+' de más')):(x<1?'completo':((gs?'quedan ':'faltan ')+money(x))),gs&&x<=-1);
+  }).join('')+(sc?parteBud('Sin clasificar',sc,0,'falta ponerle categoría',true):'');
+  el('budcard').innerHTML='<div class="card"><div class="k">Presupuesto total de '+esc(mes)+'</div>'+
+    '<div class="dr"><div class="big '+(pas&&malo?'neg':'')+'">'+(pas?(malo?('Pasados por '+money(-q)):(money(-q)+' de más')):('Quedan '+money(Math.max(0,q))))+'</div>'+
+    '<div class="sub">van '+money(gas)+' de '+money(plan)+' presupuestados</div></div>'+
+    '<span class="bar" style="display:block;width:100%;height:8px;margin-top:12px"><i class="'+(pas&&malo?(p>1.05?'over':'warn'):'ok')+'" style="width:'+Math.max(0,Math.min(100,p*100))+'%"></i></span>'+
+    '<div class="bpar">'+lin+'</div>'+
     '<button class="btn p" data-ir="presu" style="width:100%;margin-top:14px;min-height:48px">Ver y editar presupuesto</button></div>'+
     (mal.length?'<div class="list" style="margin-top:10px"><div class="row total"><span class="lbl">Se pasaron del plan</span></div>'+
       mal.slice(0,3).map(function(r){
