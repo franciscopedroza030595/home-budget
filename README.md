@@ -174,3 +174,7 @@ Para quitarle el acceso, deja de compartirle la hoja; puede tardar hasta 10 minu
 - Hasta 24 meses, 48 categorías, 24 cuentas y bolsillos, 6 tarjetas, 5 créditos, 6 metas y 2 personas.
 - Necesita internet y no se conecta a los bancos: los movimientos se registran a mano.
 - Es una herramienta para organizarse, no asesoría financiera. Revisa los números contra tus extractos.
+
+## Licencia
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md). En resumen: puedes usarla gratis en tu hogar, modificarla y compartirla, conservando el aviso de autoría y la licencia. **No** puedes venderla ni usarla con fines comerciales sin permiso del autor. Se entrega tal cual, sin garantía. Este resumen no reemplaza el texto de la licencia.
