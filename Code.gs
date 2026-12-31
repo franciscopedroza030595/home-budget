@@ -128,6 +128,11 @@ const S = { dash:'Dashboard', bud:'Budget', tx:'Transactions', set:'Settings',
             calc:'_calc', nw:'Net Worth', debt:'Debt', acc:'Accounts', goals:'Goals' };
 const CAT0=23, CATN=70;
 const ACC0=23, ACCN=46;
+/* Cuentas 25 a 48: un segundo bloque al final de Settings, en las mismas columnas
+   (I..T). Debajo del primero no hay espacio (siguen las tarjetas). Se crea solo
+   cuando se llenan las primeras 24: ver ensureMasCuentas_. El índice i de una
+   cuenta va de corrido: 0..23 en el primer bloque, 24..47 en el segundo. */
+const ACCB=ACCN-ACC0+1, ACB0=221, ACBN=ACB0+ACCB-1, TITACB='Cuentas (continuación)';
 const CRD0=53, CRDN=58;
 const LN0=64,  LNN=71;
 /* Inversiones: el bloque ya no vive pegado a la lista de periodos (ahí una fila
@@ -148,7 +153,7 @@ const TRF='↔ Transfer', PAY='💳 Card Payment';
 
 /* Sello de versión: se muestra en la app para saber qué código está desplegado.
    Si la app no muestra este mismo texto, estás viendo una versión vieja. */
-const BUILD='hb40 · cortes con cuotas';
+const BUILD='hb41 · más cuentas y tasa real';
 
 /* Sin addMetaTag. La excepción no la lanza la llamada sino el renderizado
    posterior, así que un try/catch no la puede atrapar: la única salida es
@@ -194,6 +199,26 @@ function pcol_(sh,a1){
 /* ═════════════ listas ═════════════ */
 function getBootstrap(){ return conMemo_(bootstrap_); }
 /* Arranque de la app en UN solo viaje: configuración + tablero del mes activo. */
+/* ── tabla de cuentas: siempre por estas funciones, porque puede tener dos bloques ── */
+function accMas_(st){ return st.getLastRow()>=ACB0-2 && String(st.getRange(ACB0-2,9).getValue()).trim()===TITACB; }
+function accTot_(st){ return accMas_(st)? 2*ACCB : ACCB; }
+function accLee_(st,col,nc){
+  const a=st.getRange(ACC0,col,ACCB,nc).getValues();
+  return accMas_(st)? a.concat(st.getRange(ACB0,col,ACCB,nc).getValues()) : a;
+}
+function accPon_(st,col,v){
+  st.getRange(ACC0,col,ACCB,v[0].length).setValues(v.slice(0,ACCB));
+  if(v.length>ACCB) st.getRange(ACB0,col,v.length-ACCB,v[0].length).setValues(v.slice(ACCB));
+}
+function accFila_(st,i){
+  const n=Number(i);
+  if(!(n>=0 && n<accTot_(st) && n===Math.floor(n))) throw new Error('Fila de cuenta inválida.');
+  return n<ACCB? ACC0+n : ACB0+n-ACCB;
+}
+function monedaCuenta_(st,name){
+  const r=accLee_(st,9,2).filter(function(x){ return String(x[0]).trim()===String(name||'').trim() && x[0]; })[0];
+  return r? (String(r[1]).trim()==='USD'?'USD':'COP') : '';
+}
 function getInicio(){
   return conMemo_(function(){ return {boot:bootstrap_(), dash:dashboard_(), build:BUILD}; });
 }
@@ -203,7 +228,7 @@ function bootstrap_(){
     .map(r=>({name:r[0],type:r[1],group:String(r[5]||'').trim(),
               dia:(Number(r[6])>=1&&Number(r[6])<=31)?Math.round(Number(r[6])):null}));
   const shr=shareMap_(st);
-  const accs=st.getRange(ACC0,9,ACCN-ACC0+1,11).getValues().filter(r=>r[0])   // I..S
+  const accs=accLee_(st,9,11).filter(r=>r[0])   // I..S
     .map(r=>({name:r[0],cur:r[1]||'COP',savings:(String(r[3]).trim()==='Sí'),
               ajeno:(String(r[6]).trim()==='Sí'), arch:(String(r[7]).trim()==='Sí'),
               kind:(String(r[8]).trim()==='Bolsillo')?'Bolsillo':'Cuenta',
@@ -374,13 +399,13 @@ function addOutOfBudget(t){
    pagados: solo siguen cubiertos los hechos después del corte. Sin esto, un sobrante quedaba guardado y se descontaba de compras
    nuevas, inflando el Disponible. El saldo se sigue igual que en la hoja Debt:
    saldo del extracto + movimientos con fecha posterior a la de ese extracto. */
-function savingsCardCover_(){
+function savingsCardCover_(sin){            // sin = cuenta que se trata como si ya no fuera ahorro
   const ss=SS(), sh=ss.getSheetByName(S.tx), last=sh.getLastRow(), out={};
   if(last<TX0) return out;
   const st=ss.getSheetByName(S.set);
   const ahorro={};
-  st.getRange(ACC0,9,ACCN-ACC0+1,8).getValues().forEach(function(r){
-    if(r[0] && String(r[3]).trim()==='Sí' && String(r[6]).trim()!=='Sí') ahorro[String(r[0]).trim()]=1;
+  accLee_(st,9,8).forEach(function(r){
+    if(r[0] && String(r[3]).trim()==='Sí' && String(r[6]).trim()!=='Sí' && String(r[0]).trim()!==sin) ahorro[String(r[0]).trim()]=1;
   });
   const DIA=86400000, VENTANA=7*DIA, CERO=1000;
   const ancla={};
@@ -389,7 +414,15 @@ function savingsCardCover_(){
     if(n) ancla[n]={saldo:nn_(r[2]), t:(r[3] instanceof Date)? r[3].getTime() : null};
   });
   const v=sh.getRange(TX0,2,last-TX0+1,16).getValues();      // B..Q
-  const desde=function(r){ const m=String(r[15]||'').match(/desde (.+)$/); return m?m[1].trim():''; };
+  /* De dónde salió la plata: la cuenta de la otra parte del movimiento (las dos
+     comparten el código #TRF). La nota guarda el nombre que la cuenta tenía ese
+     día, que deja de servir si se renombra: solo se usa si no hay pareja. */
+  const pares={}, tk=function(r){ return (String(r[15]||'').match(/#TRF\d+/)||[])[0]; };
+  v.forEach(function(r){ const t=tk(r); if(t) (pares[t]=pares[t]||[]).push(r); });
+  const desde=function(r){
+    const otra=(pares[tk(r)]||[]).filter(function(x){ return x!==r && String(x[8]||'').trim(); });
+    if(otra.length===1) return String(otra[0][8]).trim();
+    const m=String(r[15]||'').match(/desde (.+)$/); return m?m[1].trim():''; };
   /* Plata que llegó del ahorro a una cuenta normal (p. ej. dólares del ahorro
      cambiados a pesos para pagar la tarjeta). Queda disponible 7 días para
      reconocer un pago de tarjeta hecho desde esa cuenta como pagado con ahorro. */
@@ -546,7 +579,7 @@ function laterPeriodAdj_(p){
   p=per_(p); if(!/^\d{4}-\d{2}$/.test(p)) return out;
   const sh=ss.getSheetByName(S.tx), last=sh.getLastRow(); if(last<TX0) return out;
   const cuentas={};
-  st.getRange(ACC0,9,ACCN-ACC0+1,8).getValues().forEach(function(r){
+  accLee_(st,9,8).forEach(function(r){
     const n=String(r[0]).trim(); if(!n) return;
     cuentas[n]={ahorro:String(r[3]).trim()==='Sí', ajeno:String(r[6]).trim()==='Sí'};
   });
@@ -746,6 +779,7 @@ function dashboard_(){
     extras:extras_(p),
     instLedger:instLedger_(p),
     transfers:transferCheck_(p),
+    revisa:revisaCuentas_(),
     recent:rec.items,recentTotal:rec.total,recentMore:rec.more,
     laterPeriods:laterPeriodAdj_(p),
     anual:anual_(rows)
@@ -756,13 +790,14 @@ function getAccounts(){ return conMemo_(function(){ return getAccounts__(); }); 
 function getAccounts__(){
   const ss=SS();
   ensureAjeno_(ss);
-  const st=ss.getSheetByName(S.set), N=ACCN-ACC0+1;
-  const v=ss.getSheetByName(S.acc).getRange('B12:M35').getValues();
-  /* La fila i de Accounts es la fila ACC0+i de Settings: ese índice es lo que
+  const st=ss.getSheetByName(S.set), N=accTot_(st);
+  const v=ss.getSheetByName(S.acc).getRange(12,2,N,12).getValues();
+  /* La fila i de Accounts es la cuenta i de Settings (accFila_): ese índice es lo que
      la app manda de vuelta para editar o borrar sin buscar por nombre. */
-  const fk=st.getRange(ACC0,11,N,1).getFormulas();
+  let fk=st.getRange(ACC0,11,ACCB,1).getFormulas();
+  if(N>ACCB) fk=fk.concat(st.getRange(ACB0,11,ACCB,1).getFormulas());
   ensureBolsillos_(ss);
-  const qs=st.getRange(ACC0,17,N,4).getValues();                 // Q tipo, R dentro de, S línea, T meta
+  const qs=accLee_(st,17,4);                 // Q tipo, R dentro de, S línea, T meta
   return v.map((r,i)=>({i:i,name:r[0],cur:r[1],opening:num_(r[2]),
     kind:(String(qs[i][0]).trim()==='Bolsillo')?'Bolsillo':'Cuenta',
     parent:String(qs[i][1]||'').trim(), line:String(qs[i][2]||'').trim(), goal:Number(qs[i][3])||0,
@@ -851,7 +886,7 @@ function ensureBolsillos_(ss){
 }
 /* Valida tipo, cuenta madre y línea antes de escribir. Devuelve un aviso o ''. */
 function validaBolsillo_(st,idx,v,name){
-  const N=ACCN-ACC0+1, t=st.getRange(ACC0,9,N,11).getValues();
+  const t=accLee_(st,9,11), N=t.length;
   const kind=(v.kind==='Bolsillo')?'Bolsillo':'Cuenta';
   let aviso='';
   if(kind==='Bolsillo'){
@@ -876,15 +911,72 @@ function validaBolsillo_(st,idx,v,name){
     for(let k=0;k<N;k++){
       if(k===idx||!String(t[k][0]).trim()) continue;
       if(String(t[k][10]).trim()===line){
-        st.getRange(ACC0+k,19).clearContent();
+        st.getRange(accFila_(st,k),19).clearContent();
         aviso='La línea '+line+' estaba ligada a '+String(t[k][0]).trim()+'; ahora va a '+name+'. ';
       }
     }
   }
   return aviso;
 }
+/* Más cuentas (hb41): pasa de 24 a 48 cupos sin mover nada de Settings.
+     Settings  un segundo bloque I221:T244, con el mismo formato y listas del primero
+     Accounts  24 filas nuevas antes del TOTAL: los totales y las fórmulas de otras
+               hojas que miran esa tabla se estiran solos
+     Goals y Transactions  se reescriben las fórmulas que miraban solo el primer bloque
+   No cambia ningún saldo. Si se corta a la mitad, volver a correrla la termina: la
+   marca (título en I219) se escribe de última. */
+function ensureMasCuentas_(ss){
+  ss=ss||SS();
+  const st=ss.getSheetByName(S.set), ah=ss.getSheetByName(S.acc), tx=ss.getSheetByName(S.tx);
+  if(accMas_(st)) return [];
+  ensureAjeno_(ss); ensureBolsillos_(ss); ensureGoals_(ss);
+  if(st.getMaxRows()<ACBN+2) st.insertRowsAfter(st.getMaxRows(), ACBN+2-st.getMaxRows());
+  if(st.getRange(ACB0,9,ACCB,12).getValues().some(function(r){ return r.some(function(x){ return x!==''; }); }))
+    throw new Error('Settings I'+ACB0+':T'+ACBN+' tiene datos y ahí van las cuentas nuevas. Mueve esos datos y vuelve a intentar.');
+  const esTotal=function(r){ return String(ah.getRange(r,2).getValue()).trim()==='TOTAL'; };
+  const T0=12+ACCB, n=2*ACCB, z=11+n, T=12+n;
+  if(esTotal(T0)) ah.insertRowsAfter(T0-2,ACCB);               // dentro de la tabla: así se estiran los rangos
+  else if(!esTotal(T)) throw new Error('No encuentro el TOTAL de la hoja Accounts en la fila '+T0+'. No amplío para no dañar los saldos.');
+  const F=[], M=[];
+  for(let i=0;i<n;i++){
+    const r=12+i, s=i<ACCB? ACC0+i : ACB0+i-ACCB, si='=IF($B'+r+'="","",';
+    F.push(['=IF(Settings!$I'+s+'="","",Settings!$I'+s+')', si+'Settings!$J'+s+')', si+'N(Settings!$K'+s+'))',
+      si+'SUMIFS(TX_FLOW,TX_ACCOUNT,$B'+r+',TX_CUR,$C'+r+'))', si+'$D'+r+'+$E'+r+')',
+      si+'$F'+r+'*IF($C'+r+'="USD",Settings!$C$9,1))', si+'Settings!$L'+s+')',
+      si+'IF(Settings!$M'+s+'="","",Settings!$M'+s+'))', '=IF(OR($B'+r+'="",$I'+r+'=""),"",$F'+r+'-$I'+r+')',
+      '=IF($J'+r+'="","",$J'+r+'*IF($C'+r+'="USD",Settings!$C$9,1))', si+'Settings!$O'+s+')', si+'Settings!$P'+s+')']);
+    M.push([si+'Settings!$T'+s+')']);
+  }
+  ah.getRange(12,2,n,12).setFormulas(F);
+  ah.getRange(11,14).setValue('Meta');
+  ah.getRange(12,14,n,1).setFormulas(M);
+  ah.getRange(T,7).setFormula('=SUMIFS($G$12:$G$'+z+',$L$12:$L$'+z+',"No")');
+  ah.getRange(T,11).setFormula('=SUM(K12:K'+z+')');
+  ah.getRange(T+1,7).setFormula('=SUMIFS($G$12:$G$'+z+',$L$12:$L$'+z+',"Sí")');
+  const gf=metaF_(true); ss.getSheetByName(S.goals).getRange(GOAL0,4,gf.length,1).setFormulas(gf);
+  const W=[], fin=Math.min(2406,tx.getMaxRows());
+  for(let r=TX0;r<=fin;r++) W.push([fueraF_(r,true)]);
+  tx.getRange(TX0,23,W.length,1).setFormulas(W);
+  tx.getRange(TX0,CC.acct,tx.getMaxRows()-TX0+1,1).setDataValidation(SpreadsheetApp.newDataValidation()
+    .requireValueInRange(ah.getRange(12,2,n,1),true).setAllowInvalid(true).build());
+  const b1=st.getRange(ACC0,9,ACCB,12), b2=st.getRange(ACB0,9,ACCB,12);
+  b1.copyTo(b2,SpreadsheetApp.CopyPasteType.PASTE_FORMAT,false);
+  b1.copyTo(b2,SpreadsheetApp.CopyPasteType.PASTE_DATA_VALIDATION,false);
+  st.getRange(ACC0-1,9,1,12).copyTo(st.getRange(ACB0-1,9,1,12));
+  SpreadsheetApp.flush();
+  st.getRange(ACB0-2,9).setValue(TITACB);
+  SpreadsheetApp.flush();
+  return ['Cuentas: '+n+' cupos (Settings I'+ACC0+':T'+ACCN+' e I'+ACB0+':T'+ACBN+').'];
+}
+/* Transactions W: fuera del presupuesto si se marcó a mano o si la cuenta es de dinero ajeno. */
+function fueraF_(r,mas){
+  const z=11+2*ACCB;
+  return '=IF($B'+r+'="","",IF(OR($X'+r+'="Sí",'+(mas
+    ? 'COUNTIFS(Accounts!$B$12:$B$'+z+',$J'+r+',Accounts!$L$12:$L$'+z+',"Sí")>0'
+    : 'IFERROR(VLOOKUP($J'+r+',Settings!$I$'+ACC0+':$P$'+ACCN+',7,FALSE),"No")="Sí"')+'),"Sí","No"))';
+}
 function accNames_(st){
-  return st.getRange(ACC0,9,ACCN-ACC0+1,1).getValues().flat().map(x=>String(x).trim());
+  return accLee_(st,9,1).flat().map(x=>String(x).trim());
 }
 function escribirCuenta_(st,r,v,tocarSaldo){
   st.getRange(r,9 ).setValue(String(v.name||'').trim());
@@ -909,11 +1001,12 @@ function addAccount(v){
     if(!name) throw new Error('Ponle un nombre a la cuenta.');
     const nom=accNames_(st);
     if(nom.indexOf(name)>=0) throw new Error('Ya existe una cuenta llamada "'+name+'".');
-    const i=nom.indexOf('');
+    let i=nom.indexOf('');
+    if(i<0 && !accMas_(st)){ ensureMasCuentas_(); i=ACCB; }
     if(i<0) throw new Error('No quedan cupos: la hoja tiene '+nom.length+' cuentas. Borra una que no uses.');
     ensureBolsillos_();
     const av=validaBolsillo_(st,-1,v,name);
-    escribirCuenta_(st,ACC0+i,v,true);
+    escribirCuenta_(st,accFila_(st,i),v,true);
     SpreadsheetApp.flush();
     return {accounts:getAccounts(), aviso:av};
   } finally { l.releaseLock(); }
@@ -922,14 +1015,17 @@ function saveAccount(i,v){
   const l=lock_();
   try{
     ensureAjeno_();
-    const ss=SS(), st=ss.getSheetByName(S.set), r=ACC0+Number(i);
-    if(r<ACC0||r>ACCN) throw new Error('Fila de cuenta inválida.');
+    const ss=SS(), st=ss.getSheetByName(S.set), r=accFila_(st,i);
     const viejo=String(st.getRange(r,9).getValue()).trim();
     const name=String(v.name||'').trim();
     if(!name) throw new Error('La cuenta necesita nombre. Para quitarla usa Borrar.');
     if(name!==viejo){
       const nom=accNames_(st); nom[Number(i)]='';
       if(nom.indexOf(name)>=0) throw new Error('Ya hay otra cuenta llamada "'+name+'".');
+    }
+    if(!v.confirma && String(st.getRange(r,12).getValue()).trim()==='Sí' && String(st.getRange(r,15).getValue()).trim()!=='Sí' && (!v.savings||v.ajeno)){
+      const cambia=alQuitarAhorro_(ss,viejo);
+      if(cambia) return {confirmar:cambia};                      // no se guardó nada: la app pregunta
     }
     ensureBolsillos_(ss);
     const avB=validaBolsillo_(st,Number(i),v,name);
@@ -938,9 +1034,9 @@ function saveAccount(i,v){
     if(viejo && name!==viejo){
       mov=renombrarCuenta_(ss,viejo,name);
       /* los bolsillos que vivían en la cuenta la siguen a su nombre nuevo */
-      const rg=st.getRange(ACC0,18,ACCN-ACC0+1,1), pv=rg.getValues();
+      const pv=accLee_(st,18,1);
       let ch=0; pv.forEach(x=>{ if(String(x[0]).trim()===viejo){ x[0]=name; ch++; } });
-      if(ch) rg.setValues(pv);
+      if(ch) accPon_(st,18,pv);
     }
     SpreadsheetApp.flush();
     const lista=getAccounts();
@@ -962,6 +1058,7 @@ function renombrarCuenta_(ss,viejo,nuevo){
     const rg=tx.getRange(TX0,CC.acct,last-TX0+1,1), v=rg.getValues();
     for(let i=0;i<v.length;i++) if(String(v[i][0]).trim()===viejo){ v[i][0]=nuevo; n++; }
     if(n) rg.setValues(v);
+    renombraNotas_(tx,viejo,nuevo);
   }
   const db=ss.getSheetByName(S.debt);
   if(db){
@@ -973,11 +1070,74 @@ function renombrarCuenta_(ss,viejo,nuevo){
   }
   return n;
 }
+/* Las notas de los traslados dicen "hacia X", "desde X" o "pago X": al renombrar se
+   corrigen también. Solo las que escribió la app (llevan código #TRF). */
+function renombraNotas_(tx,viejo,nuevo){
+  const last=tx.getLastRow(); if(last<TX0) return;
+  const v=tx.getRange(TX0,CC.notes,last-TX0+1,1).getValues(), out={};
+  for(let i=0;i<v.length;i++){
+    const m=String(v[i][0]||'').match(/^(.*#TRF\d+ (?:hacia|desde|pago) )(.+?)( · traslado, no toca el presupuesto)?$/);
+    if(m && m[2].trim()===viejo) out[i]=m[1]+nuevo+(m[3]||'');
+  }
+  let i=0;
+  while(i<v.length){                                   // por tramos seguidos: menos escrituras
+    if(out[i]===undefined){ i++; continue; }
+    const a=i, tramo=[]; while(out[i]!==undefined){ tramo.push([out[i]]); i++; }
+    tx.getRange(TX0+a,CC.notes,tramo.length,1).setValues(tramo);
+  }
+}
+/* Pagos de tarjeta que salieron de esta cuenta. */
+function pagosDesde_(ss,name){
+  const tx=ss.getSheetByName(S.tx), last=tx.getLastRow(); if(last<TX0) return 0;
+  return tx.getRange(TX0,2,last-TX0+1,16).getValues().filter(function(r){
+    return String(r[8]).trim()===name && /#TRF\d+ pago /.test(String(r[15]||'')); }).length;
+}
+/* Quitar la marca de ahorro cambia el pasado: los pagos de tarjeta hechos desde
+   esta cuenta dejan de contar como pagados con ahorro. Devuelve qué cambiaría, o null. */
+function alQuitarAhorro_(ss,name){
+  const pagos=pagosDesde_(ss,name), suma=function(o){ return Object.keys(o).reduce(function(a,k){ return a+o[k]; },0); };
+  const dif=Math.round(suma(savingsCardCover_(name))-suma(savingsCardCover_()));
+  return (pagos||dif)? {name:name, pagos:pagos, dif:dif} : null;
+}
+/* Archivar = dejar en desuso: no toca historial, saldos ni la marca de ahorro. */
+function archiveAccount(i){
+  const l=lock_();
+  try{
+    ensureAjeno_();
+    const st=SS().getSheetByName(S.set), r=accFila_(st,i), name=String(st.getRange(r,9).getValue()).trim();
+    if(!name) throw new Error('Esa cuenta ya no existe.');
+    st.getRange(r,16).setValue('Sí'); SpreadsheetApp.flush();
+    const lista=getAccounts(), yo=lista.filter(function(a){ return a.i===Number(i); })[0];
+    return {accounts:lista, aviso:'"'+name+'" quedó archivada, con todo su historial.'+
+      (yo&&Math.round(yo.cop)!==0?' Ojo: todavía tiene saldo y sigue sumando al total del hogar. Pásalo a otra cuenta con un traslado.':'')};
+  } finally { l.releaseLock(); }
+}
+/* Dos daños silenciosos en los movimientos:
+     perdidas  la cuenta ya no existe (alguien le cambió el nombre en la hoja)
+     moneda    el movimiento está en otra moneda que la de su cuenta: el saldo
+               solo suma los de su propia moneda, así que ese no cuenta */
+function revisaCuentas_(){
+  const ss=SS(), tx=ss.getSheetByName(S.tx), last=tx.getLastRow(), out={perdidas:[],moneda:{n:0,rows:[]}};
+  if(last<TX0) return out;
+  const cta={}; accLee_(ss.getSheetByName(S.set),9,8).forEach(function(r){
+    const n=String(r[0]).trim(); if(n) cta[n]={cur:String(r[1]).trim()==='USD'?'USD':'COP', arch:String(r[7]).trim()==='Sí'}; });
+  const v=tx.getRange(TX0,2,last-TX0+1,9).getValues(), per={};
+  for(let i=v.length-1;i>=0;i--){
+    const r=v[i], n=String(r[8]||'').trim(); if(!n) continue;
+    if(!cta[n]){ per[n]=(per[n]||0)+1; continue; }
+    const cur=String(r[6]||'').trim();
+    if(!cta[n].arch && cur && cur!==cta[n].cur && num_(r[5])){
+      out.moneda.n++;
+      if(out.moneda.rows.length<5) out.moneda.rows.push({row:TX0+i,date:iso_(r[1]),desc:String(r[2]||''),amount:num_(r[5]),cur:cur,account:n,acur:cta[n].cur});
+    }
+  }
+  out.perdidas=Object.keys(per).map(function(k){ return {name:k,n:per[k]}; });
+  return out;
+}
 function deleteAccount(i){
   const l=lock_();
   try{
-    const ss=SS(), st=ss.getSheetByName(S.set), r=ACC0+Number(i);
-    if(r<ACC0||r>ACCN) throw new Error('Fila de cuenta inválida.');
+    const ss=SS(), st=ss.getSheetByName(S.set), r=accFila_(st,i);
     const name=String(st.getRange(r,9).getValue()).trim();
     if(!name) return {accounts:getAccounts(), aviso:''};
     const tx=ss.getSheetByName(S.tx), last=tx.getLastRow();
@@ -986,9 +1146,8 @@ function deleteAccount(i){
       .forEach(x=>{ if(String(x[0]).trim()===name) usos++; });
     if(usos>0) throw new Error('"'+name+'" tiene '+usos+' movimiento'+(usos===1?'':'s')+
       ' registrado'+(usos===1?'':'s')+'. Borrarla dejaría ese historial colgado de un nombre que ya no existe. '+
-      'Si no la vas a usar más, márcala como ARCHIVADA: desaparece de la app y de los formularios, '+
-      'pero conserva su historial y sigue cuadrando los saldos.');
-    const hijos=st.getRange(ACC0,17,ACCN-ACC0+1,2).getValues()
+      'Si no la vas a usar más, archívala: se va al final de las listas, conserva su historial y los saldos siguen cuadrando.');
+    const hijos=accLee_(st,17,2)
       .filter(x=>String(x[0]).trim()==='Bolsillo'&&String(x[1]).trim()===name).length;
     if(hijos) throw new Error('"'+name+'" tiene '+hijos+' bolsillo'+(hijos===1?'':'s')+' adentro. Muévelos a otra cuenta o bórralos primero.');
     st.getRange(r,9,1,4).clearContent();
@@ -1052,13 +1211,11 @@ function ensureGoals_(ss){
      Ahorro  -> el ahorro que no se le asignó a ninguna meta
    Una cuenta va para una sola meta, así ningún peso cuenta dos veces. */
 const COLMETA=20, FUENTES=['Cuentas','Ahorro','Inversiones','Deuda pagada','Manual'];
-function ensureMetaCuenta_(ss){
-  const sh=ss.getSheetByName(S.goals), st=ss.getSheetByName(S.set), N=ACCN-ACC0+1;
-  if(String(sh.getRange(GOAL0,4).getFormula()).indexOf('"Cuentas"')>=0
-     && String(st.getRange(ACC0-1,COLMETA).getValue()).trim()==='Meta') return [];
-  st.getRange(ACC0-1,COLMETA).setValue('Meta');
-  st.getRange(ACC0,COLMETA,N,1).setNumberFormat('0');
-  const suma=function(cond){ return 'SUMIFS(Accounts!$G$12:$G$35,Accounts!$H$12:$H$35,"Sí",Accounts!$L$12:$L$35,"No",Settings!$T$'+ACC0+':$T$'+ACCN+','+cond+')'; };
+function metaF_(mas){
+  const z=mas? 11+2*ACCB : 11+ACCB;
+  /* con dos bloques, la meta de cada cuenta se lee de Accounts N, que los junta */
+  const metas=mas? 'Accounts!$N$12:$N$'+z : 'Settings!$T$'+ACC0+':$T$'+ACCN;
+  const suma=function(cond){ return 'SUMIFS(Accounts!$G$12:$G$'+z+',Accounts!$H$12:$H$'+z+',"Sí",Accounts!$L$12:$L$'+z+',"No",'+metas+','+cond+')'; };
   const F=[];
   for(let r=GOAL0;r<=GOALN;r++)
     F.push(['=IF($B'+r+'="","",'+
@@ -1066,6 +1223,15 @@ function ensureMetaCuenta_(ss){
       'IF($L'+r+'="Ahorro",_calc!$C$74-'+suma('">0"')+','+
       'IF($L'+r+'="Inversiones",_calc!$C$75,'+
       'IF($L'+r+'="Deuda pagada",MAX(0,Settings!$C$15-_calc!$C$51),N($M'+r+'))))))']);
+  return F;
+}
+function ensureMetaCuenta_(ss){
+  const sh=ss.getSheetByName(S.goals), st=ss.getSheetByName(S.set), N=ACCN-ACC0+1;
+  if(String(sh.getRange(GOAL0,4).getFormula()).indexOf('"Cuentas"')>=0
+     && String(st.getRange(ACC0-1,COLMETA).getValue()).trim()==='Meta') return [];
+  st.getRange(ACC0-1,COLMETA).setValue('Meta');
+  st.getRange(ACC0,COLMETA,N,1).setNumberFormat('0');
+  const F=metaF_(accMas_(st));
   sh.getRange(GOAL0,12,GOALN-GOAL0+1,1).setDataValidation(
     SpreadsheetApp.newDataValidation().requireValueInList(FUENTES,true).build());
   sh.getRange(GOAL0,4,F.length,1).setFormulas(F);
@@ -1074,10 +1240,10 @@ function ensureMetaCuenta_(ss){
 }
 /* Deja en la meta k exactamente las cuentas de la lista (índices de getAccounts). */
 function cuentasDeMeta_(ss,k,lista){
-  const rg=ss.getSheetByName(S.set).getRange(ACC0,COLMETA,ACCN-ACC0+1,1), v=rg.getValues();
+  const st=ss.getSheetByName(S.set), v=accLee_(st,COLMETA,1);
   const si={}; (lista||[]).forEach(function(i){ si[Number(i)]=1; });
   v.forEach(function(x,i){ if(si[i]) x[0]=k; else if(Number(x[0])===k) x[0]=''; });
-  rg.setValues(v);
+  accPon_(st,COLMETA,v);
 }
 /* Desde la lista de Ahorro: esta cuenta va para la meta k (0 = ninguna en particular). */
 function saveAccountGoal(i,k){
@@ -1085,7 +1251,7 @@ function saveAccountGoal(i,k){
   try{
     const ss=SS(); ensureGoals_(ss);
     const n=Number(i), m=Number(k)||0, sh=ss.getSheetByName(S.goals);
-    if(!(n>=0&&n<=ACCN-ACC0)) throw new Error('Fila de cuenta inválida.');
+    const st=ss.getSheetByName(S.set), fila=accFila_(st,n);
     if(m){
       const r=GOAL0+m-1;
       if(r<GOAL0||r>GOALN||!String(sh.getRange(r,2).getValue()).trim()) throw new Error('Esa meta ya no existe.');
@@ -1093,7 +1259,7 @@ function saveAccountGoal(i,k){
       if(f!=='Cuentas'&&f!=='Manual') throw new Error('Esa meta se llena con «'+f+'». Edítala y escoge "Cuentas de ahorro" primero.');
       sh.getRange(r,12).setValue('Cuentas'); sh.getRange(r,13).setValue('');
     }
-    ss.getSheetByName(S.set).getRange(ACC0+n,COLMETA).setValue(m||'');
+    st.getRange(fila,COLMETA).setValue(m||'');
     SpreadsheetApp.flush(); return getSavings();
   } finally { try{l.releaseLock();}catch(e){} }
 }
@@ -1904,6 +2070,7 @@ function renombrarTarjeta_(ss,viejo,nuevo){
     const rg=tx.getRange(TX0,CC.card,last-TX0+1,1), v=rg.getValues();
     for(let i=0;i<v.length;i++) if(String(v[i][0]).trim()===viejo){ v[i][0]=nuevo; n++; }
     if(n) rg.setValues(v);
+    renombraNotas_(tx,viejo,nuevo);
   }
   const st=ss.getSheetByName(S.set), h=st.getRange(108,2,12,1), hv=h.getValues(); let m=0;
   for(let i=0;i<hv.length;i++) if(String(hv[i][0]).trim()===viejo){ hv[i][0]=nuevo; m++; }
@@ -2387,7 +2554,7 @@ function ensureCuotas_(ss){
   tx.getRange(6,20,1,5).setValues([['Mes ini','Mes fin','Cargo del mes',
                                     'Fuera del presupuesto','No cuenta']]);
   tx.getRange(6,23,1,2).setWrap(true);
-  const A=[],B=[],C=[],D=[];
+  const A=[],B=[],C=[],D=[], mas=accMas_(ss.getSheetByName(S.set));
   for(let r=TX0;r<=TXN;r++){
     A.push(['=IF($B'+r+'="","",IFERROR(VALUE(LEFT($B'+r+',4))*12+VALUE(MID($B'+r+',6,2)),""))']);
     B.push(['=IF(N($T'+r+')=0,"",$T'+r+'+MAX(1,N($M'+r+'))-1)']);
@@ -2395,8 +2562,7 @@ function ensureCuotas_(ss){
     /* Un movimiento queda FUERA del presupuesto si lo marcaste a mano (columna X)
        o si su cuenta está marcada como dinero ajeno. Lo segundo se recalcula solo:
        marcar una cuenta como ajena saca también su historial de las cifras. */
-    D.push(['=IF($B'+r+'="","",IF(OR($X'+r+'="Sí",'+
-            'IFERROR(VLOOKUP($J'+r+',Settings!$I$'+ACC0+':$P$'+ACCN+',7,FALSE),"No")="Sí"),"Sí","No"))']);
+    D.push([fueraF_(r,mas)]);
   }
   tx.getRange(TX0,20,A.length,1).setFormulas(A);
   tx.getRange(TX0,21,B.length,1).setFormulas(B);
@@ -2927,17 +3093,11 @@ function writeRow_(sh,row,t){
      Se rechaza si implica una tasa absurda: casi siempre es un monto escrito en
      dólares donde iban pesos, o al revés. */
   if(cur==='USD' && t.cop!==undefined && t.cop!==null && String(t.cop).trim()!==''){
-    const pesos=Number(t.cop), fx=fxRate_();
-    if(!isFinite(pesos)||pesos<=0) throw new Error('El valor en pesos no es un número válido.');
-    const tasa=pesos/Math.abs(amt);
+    const pesos=Number(t.cop);
     /* Al corregir, la tasa que la fila ya tenía siempre vale: un movimiento viejo
        puede estar lejos de la tasa de hoy sin que haya ningún error. */
     const ant=sh.getRange(row,CC.amt,1,3).getValues()[0];             // monto, moneda, pesos
-    const previa=(ant[1]==='USD'&&num_(ant[0]))? Math.abs(num_(ant[2])/num_(ant[0])) : 0;
-    if(!(previa && Math.abs(tasa/previa-1)<0.01) && (tasa<fx*0.7 || tasa>fx*1.3))
-      throw new Error('El valor en pesos equivale a $'+Math.round(tasa).toLocaleString('es-CO')+
-        ' por dólar y la tasa de Settings es $'+Math.round(fx).toLocaleString('es-CO')+
-        '. Revisa que esté escrito en pesos.');
+    if(!t.tasaOk) revisaTasa_(amt,pesos,(ant[1]==='USD'&&num_(ant[0]))? Math.abs(num_(ant[2])/num_(ant[0])) : 0);
     cop=Math.round(pesos)*(amt<0?-1:1);
   }
   sh.getRange(row,CC.cop).setNumberFormat('#,##0');
@@ -2951,6 +3111,15 @@ function writeRow_(sh,row,t){
      cuenta ajena ya queda fuera solo; esto es para los demás casos. */
   if(t.fuera!==undefined) sh.getRange(row,24).setValue(t.fuera?'Sí':'');
   formulas_(sh,row);
+}
+function revisaTasa_(usd,pesos,previa){
+  const fx=fxRate_();
+  if(!isFinite(pesos)||pesos<=0) throw new Error('El valor en pesos no es un número válido.');
+  const tasa=pesos/Math.abs(usd);
+  if(!(previa && Math.abs(tasa/previa-1)<0.01) && (tasa<fx*0.7 || tasa>fx*1.3))
+    throw new Error('El valor en pesos equivale a $'+Math.round(tasa).toLocaleString('es-CO')+
+      ' por dólar y la tasa de Settings es $'+Math.round(fx).toLocaleString('es-CO')+
+      '. Revisa que esté escrito en pesos.');
 }
 function fxRate_(){
   const r=Number(SS().getSheetByName(S.set).getRange('C9').getValue());
@@ -3009,6 +3178,12 @@ function addTransfer(t){
     if(!isFinite(inn)||inn<=0) throw new Error('El monto que llega debe ser mayor que cero.');
     if(!t.from||!t.to) throw new Error('Escoge cuenta de origen y de destino.');
     if(t.from===t.to) throw new Error('Origen y destino no pueden ser la misma cuenta.');
+    /* El saldo de una cuenta solo suma movimientos en su moneda. */
+    const stc=SS().getSheetByName(S.set);
+    [[t.from,t.curOut],[t.to,t.curIn]].forEach(function(x){
+      const m=monedaCuenta_(stc,x[0]);
+      if(m && m!==(x[1]||'COP')) throw new Error('"'+x[0]+'" está en '+(m==='USD'?'dólares':'pesos')+'. Escribe su monto en esa moneda: si no, no se vería en su saldo.');
+    });
     const tok='#TRF'+String(new Date().getTime());
     const base={period:t.period,date:t.date,category:TRF,who:t.who||'',card:'',cuotas:1,rate:0};
     let r1=nextRow_(sh); ensureRows_(sh,r1);
@@ -3048,21 +3223,37 @@ function addSaving(t){
     if(alPresupuesto && !t.category) throw new Error('Escoge contra qué línea del presupuesto va este ahorro.');
     const tok='#TRF'+String(new Date().getTime());
     const base={period:t.period,date:t.date,who:t.who||'',card:'',cuotas:1,rate:0};
-    const inn=(t.amountIn!==''&&t.amountIn!=null)? Math.abs(Number(t.amountIn)) : a;
+    const P=partesAhorro_(t,a);
     let r1=nextRow_(sh); ensureRows_(sh,r1);
-    writeRow_(sh,r1,Object.assign({},base,{desc:(t.desc||'Ahorro')+' · aparta',
+    writeRow_(sh,r1,Object.assign({},base,P.extra,{desc:(t.desc||'Ahorro')+' · aparta',
       category:alPresupuesto? t.category : TRF,
       amount:alPresupuesto? a : -a,
-      currency:t.curOut||'COP',account:t.from,
+      currency:P.out,account:t.from,
       notes:tok+' hacia '+t.to+(alPresupuesto?'':' · traslado, no toca el presupuesto')}));
     SpreadsheetApp.flush();
     let r2=nextRow_(sh); ensureRows_(sh,r2);
-    writeRow_(sh,r2,Object.assign({},base,{desc:(t.desc||'Ahorro')+' · entra',
-      category:TRF,amount:inn,currency:t.curIn||'COP',account:t.to,
+    writeRow_(sh,r2,Object.assign({},base,P.extra,{desc:(t.desc||'Ahorro')+' · entra',
+      category:TRF,amount:P.inn,currency:P.ent,account:t.to,
       notes:tok+' desde '+t.from}));
     SpreadsheetApp.flush();
     return {row:r1,row2:r2,ok:sh.getRange(r2,CC.chk).getValue(),token:tok};
   } finally { try{l.releaseLock();}catch(e){} }
+}
+/* Monedas y montos de las dos partes de un ahorro. Lo que entra va SIEMPRE en la
+   moneda de la cuenta de destino: su saldo solo suma movimientos en esa moneda.
+   Si las monedas son distintas, manda el valor que llegó de verdad, y la parte en
+   dólares toma ese mismo valor en pesos (así el presupuesto usa la tasa real).
+   Se revisa todo antes de escribir, para no dejar guardada una sola de las dos. */
+function partesAhorro_(t,a,previa){
+  const out=t.curOut||'COP', ent=monedaCuenta_(SS().getSheetByName(S.set),t.to)||t.curIn||out;
+  const dado=(t.amountIn!==''&&t.amountIn!=null);
+  if(!dado && ent!==out) throw new Error('"'+t.to+'" está en '+(ent==='USD'?'dólares':'pesos')+': escribe cuánto llegó en '+(ent==='USD'?'dólares.':'pesos.'));
+  const inn=dado? Math.abs(Number(t.amountIn)) : a;
+  if(!isFinite(inn)||inn<=0) throw new Error('El monto que llega debe ser mayor que cero.');
+  if(ent===out) return {out:out,ent:ent,inn:inn,extra:{}};
+  const pesos=out==='USD'? inn : a;
+  revisaTasa_(out==='USD'?a:inn, pesos, previa||0);
+  return {out:out,ent:ent,inn:inn,extra:{cop:pesos,tasaOk:true}};
 }
 /** Líneas de ahorro del presupuesto con lo que llevan en el periodo (hb21).
  *  Para el formulario de Ahorrar: presupuesto, ahorrado, y la cuenta o bolsillo
@@ -3083,7 +3274,7 @@ function saveLines_(period){
       .map(x=>({cat:String(x.cat).trim(),budget:x.budget,actual:x.actual}));
   }
   const links={};
-  st.getRange(ACC0,9,ACCN-ACC0+1,11).getValues().forEach(function(r){
+  accLee_(st,9,11).forEach(function(r){
     const n=String(r[0]).trim(), l=String(r[10]||'').trim();
     if(n && l && String(r[3]).trim()==='Sí' && String(r[7]).trim()!=='Sí' && !links[l]) links[l]=n;
   });
@@ -3152,15 +3343,19 @@ function updateSaving(row,t){
     }
     const base={period:t.period,date:t.date,who:t.who||'',card:'',cuotas:1,rate:0};
     const d=(t.desc||'Ahorro');
-    writeRow_(sh,row,Object.assign({},base,{desc:d+' · aparta',
+    /* tasa que ya tenía la pareja */
+    const lee=function(r){ const x=sh.getRange(r,CC.amt,1,3).getValues()[0]; return {m:Math.abs(num_(x[0])),c:x[1],p:Math.abs(num_(x[2]))}; };
+    const v1=lee(row), v2=otra?lee(otra):null, us=[v1,v2].filter(function(x){return x&&x.c==='USD'&&x.m;})[0],
+          co=[v1,v2].filter(function(x){return x&&x.c!=='USD';})[0];
+    const P=otra? partesAhorro_(t,a,us?((co?co.p:us.p)/us.m):0) : {out:t.curOut||'COP',extra:{}};
+    writeRow_(sh,row,Object.assign({},base,P.extra,{desc:d+' · aparta',
       category:alPresupuesto? t.category : TRF,
       amount:alPresupuesto? a : -a,
-      currency:t.curOut||'COP',account:t.from,
+      currency:P.out,account:t.from,
       notes:(tok||'')+' hacia '+t.to+(alPresupuesto?'':' · traslado, no toca el presupuesto')}));
     if(otra){
-      const inn=(t.amountIn!==''&&t.amountIn!=null)? Math.abs(Number(t.amountIn)) : a;
-      writeRow_(sh,otra,Object.assign({},base,{desc:d+' · entra',
-        category:TRF,amount:inn,currency:t.curIn||t.curOut||'COP',account:t.to,
+      writeRow_(sh,otra,Object.assign({},base,P.extra,{desc:d+' · entra',
+        category:TRF,amount:P.inn,currency:P.ent,account:t.to,
         notes:(tok||'')+' desde '+t.from}));
     }
     SpreadsheetApp.flush();
@@ -3234,22 +3429,23 @@ function actualizarHoja(){
   fixPeriods_(ss); log.push('Periodos normalizados a texto.');
 
   /* — 2. cuentas puente — */
-  const acc=st.getRange(ACC0,9,ACCN-ACC0+1,4).getValues();
+  let acc=accLee_(st,9,4);
   const AUTOCERO=function(r){ return '=-SUMIFS(TX_FLOW,TX_ACCOUNT,$I'+r+',TX_CUR,$J'+r+')'; };
   function ensureAcct(name,cur,opening,ahorro){
     for(let i=0;i<acc.length;i++) if(String(acc[i][0]).trim()===name){
-      if(typeof opening==='function') st.getRange(ACC0+i,11).setFormula(opening(ACC0+i));
+      if(typeof opening==='function') { const r=accFila_(st,i); st.getRange(r,11).setFormula(opening(r)); }
       return false;
     }
     for(let i=0;i<acc.length;i++) if(!acc[i][0]){
-      const r=ACC0+i;
+      const r=accFila_(st,i);
       st.getRange(r,9).setValue(name); st.getRange(r,10).setValue(cur);
       if(typeof opening==='function') st.getRange(r,11).setFormula(opening(r));
       else st.getRange(r,11).setValue(opening);
       st.getRange(r,12).setValue(ahorro);
       acc[i][0]=name; log.push('Cuenta creada: '+name); return true;
     }
-    throw new Error('No hay filas libres en la tabla de cuentas (Settings I23:I46).');
+    if(!accMas_(st)){ log.push.apply(log,ensureMasCuentas_(ss)); acc=accLee_(st,9,4); return ensureAcct(name,cur,opening,ahorro); }
+    throw new Error('No hay filas libres en la tabla de cuentas (Settings).');
   }
   ensureAcct('🧾 Pre-arranque','COP',AUTOCERO,'No');
   ensureAcct('🎁 Puntos y recompensas','COP',AUTOCERO,'No');
@@ -3425,18 +3621,19 @@ function actualizarHoja(){
     ah.getRange(11,10).setValue('Diferencia');
     ah.getRange(11,11).setValue('Diferencia COP');
     ah.getRange(11,9,1,3).setWrap(true);
-    for(let i=0;i<24;i++){
-      const r=12+i, s2=ACC0+i;
+    const nc=accTot_(st), rt=12+nc;                              // fila del TOTAL
+    for(let i=0;i<nc;i++){
+      const r=12+i, s2=accFila_(st,i);
       ah.getRange(r,9 ).setFormula('=IF($B'+r+'="","",IF(Settings!$M'+s2+'="","",Settings!$M'+s2+'))');
       ah.getRange(r,10).setFormula('=IF(OR($B'+r+'="",$I'+r+'=""),"",$F'+r+'-$I'+r+')');
       ah.getRange(r,11).setFormula('=IF($J'+r+'="","",$J'+r+'*IF($C'+r+'="USD",Settings!$C$9,1))');
     }
-    ah.getRange(36,9).setValue('Descuadre total');
-    ah.getRange(36,11).setFormula('=SUM(K12:K35)');
-    ah.getRange(12,9,25,1).setNumberFormat('#,##0.00');
-    ah.getRange(12,10,25,1).setNumberFormat('#,##0.00');
-    ah.getRange(12,11,25,1).setNumberFormat('#,##0;[RED]-#,##0;–');
-    ah.getRange(38,2).setValue('Escribe en Settings columna "Saldo real (banco)" lo que dice el banco hoy. Diferencia = lo que calcula la hoja menos lo que hay de verdad. Positiva: sobra plata en el modelo, falta registrar una salida. Negativa: falta plata, falta registrar una entrada. Las cuentas que dejes en blanco no se concilian.');
+    ah.getRange(rt,9).setValue('Descuadre total');
+    ah.getRange(rt,11).setFormula('=SUM(K12:K'+(rt-1)+')');
+    ah.getRange(12,9,nc+1,1).setNumberFormat('#,##0.00');
+    ah.getRange(12,10,nc+1,1).setNumberFormat('#,##0.00');
+    ah.getRange(12,11,nc+1,1).setNumberFormat('#,##0;[RED]-#,##0;–');
+    ah.getRange(rt+2,2).setValue('Escribe en Settings columna "Saldo real (banco)" lo que dice el banco hoy. Diferencia = lo que calcula la hoja menos lo que hay de verdad. Positiva: sobra plata en el modelo, falta registrar una salida. Negativa: falta plata, falta registrar una entrada. Las cuentas que dejes en blanco no se concilian.');
     log.push('Conciliación agregada: Settings columna M y Accounts columnas I, J, K.');
   }
 

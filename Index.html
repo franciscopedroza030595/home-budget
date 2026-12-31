@@ -880,7 +880,15 @@ function renderAccounts(d){
       '<div class="list">'+(lista.length?lista.map(function(x){return fila(x,conTipo);}).join('')+totFila(tot,'',lista,val):'<div class="empty">'+vacio+'</div>')+
       '<div class="row tap" data-acc="'+addKey+'"><span class="lbl" style="color:#C2410C;font-weight:700">'+addTxt+'</span></div></div>';
   }
-  el('accounts').innerHTML=
+  var rv=d.revisa||{}, per=rv.perdidas||[], mo=rv.moneda||{n:0,rows:[]};
+  var alerta=(per.length?'<div class="action"><h3>Hay movimientos de una cuenta que ya no existe</h3><p>'+
+      per.map(function(x){return '<b>'+esc(x.name)+'</b>: '+x.n+' movimiento'+(x.n===1?'':'s');}).join(' · ')+
+      '. No suman en ningún saldo. Suele pasar al cambiarle el nombre en la hoja: vuelve a ponerle ese nombre y cámbialo desde aquí.</p></div>':'')+
+    (mo.n?'<div class="action"><h3>'+(mo.n===1?'Un movimiento no suma':mo.n+' movimientos no suman')+' en su cuenta</h3><p>'+
+      'Están en una moneda distinta a la de la cuenta. Tócalos para corregirlos'+(mo.n>mo.rows.length?' (se ven los '+mo.rows.length+' más recientes)':'')+'.</p></div><div class="list">'+
+      mo.rows.map(function(x){return '<div class="row tap" data-mov="'+x.row+'"><span class="lbl">'+esc(x.desc)+'<div class="sub">'+esc(x.date)+' · '+esc(x.account)+' está en '+(x.acur==='USD'?'dólares':'pesos')+
+        '</div></span><span class="amt">'+(x.cur==='USD'?usd(x.amount):money(x.amount))+'</span></div>';}).join('')+'</div>':'');
+  el('accounts').innerHTML=alerta+
     bloque('Cuentas','día a día',ctas,suma(ctas),'+ Cuenta','new',false,'Sin cuentas todavía.','Total cuentas')+
     bloque('Bolsillos','para gastos que ya tienen destino',bols,suma(bols),'+ Bolsillo','newb',false,
       'Un bolsillo aparta plata dentro de una cuenta: arriendo, mercado, impuestos.','Total bolsillos')+
@@ -906,12 +914,13 @@ function renderAccounts(d){
     'es plata del mes que ya tiene destino. Lo que está en <b>Ahorro</b> sale de lo gastable; si lo ligas a una línea de ahorro, '+
     'la barra muestra cuánto lleva este mes y Ahorrar lo propone como destino. '+
     '<b>Dinero ajeno</b> no suma al hogar y <b>en desuso</b> sigue sumando pero se aparta. '+
-    'Borrar solo se puede si la cuenta nunca tuvo movimientos.</p>';
+    'Borrar solo se puede si la cuenta nunca tuvo movimientos; si los tuvo, se archiva.</p>';
 }
 
 /* ── crear, editar y borrar cuentas ── */
 var ACCS=[], ARCH=false, AKIND='Cuenta';
 el('accounts').addEventListener('click',function(e){
+  var mv=e.target.closest('[data-mov]'); if(mv){ openEdit(Number(mv.dataset.mov)); return; }
   var t=e.target.closest('[data-acc]'); if(!t) return;
   var k=t.dataset.acc;
   if(k==='new'){ openAcct(null,{kind:'Cuenta'}); return; }
@@ -972,7 +981,7 @@ function openAcct(v,pre){
         : (sv?'<b>Cuenta de ahorro</b>: no se toca salvo emergencia; sale del disponible y suma al colchón.'
              :'<b>Cuenta</b> del día a día: suma a la plata para gastar.'))+
       '<br><b>Dinero ajeno</b>: plata de terceros que pasa por tu cuenta. No suma al hogar ni al ahorro; lo ajeno manda.'+
-      (nueva?'':'<br><b>En desuso</b>: se va al final, pero su saldo <b>sigue contando</b>. Si cambias el nombre, la app lo corrige en todos los movimientos'+(bol?'':' y en sus bolsillos')+'.');
+      (nueva?'':'<br><b>En desuso</b>: se va al final, pero su saldo <b>sigue contando</b>. Si cambias el nombre, la app lo corrige en todos los movimientos y sus notas'+(bol?'':' y en sus bolsillos')+'.');
   }
   el('a_kind').addEventListener('click',function(e){
     var b=e.target.closest('button'); if(!b||b.disabled) return; AKIND=b.dataset.k; pinta();
@@ -2690,12 +2699,14 @@ function eligeLinea(x,ponMonto){
   if(ponMonto && falta>0) el('q_amt').value=Math.round(falta);
   if(x.to && el('q_to')){
     var o=el('q_to'); for(var i=0;i<o.options.length;i++) if(o.options[i].value===x.to){ o.selectedIndex=i; break; }
+    if(LLEGA) LLEGA.pinta();                            // puede cambiar la moneda de llegada
   }
   sprev();
 }
 function sprev(){
   var p=el('q_sprev'), sel=el('q_cat'); if(!p||!sel) return;
   var x=(SLINES||[]).filter(function(y){return y.cat===sel.value;})[0], a=parseFloat(el('q_amt').value)||0;
+  if(LLEGA) a=LLEGA.pesos(a);
   if(!x||!a){ p.style.display='none'; return; }
   var nuevo=x.actual+(EDIT?0:a);
   p.style.display='';
@@ -3413,7 +3424,8 @@ function buildForm(v){
        '<div class="rcount" id="q_fx"></div>';
   } else if(KIND==='ahorro'){
     el('fTitle').textContent=EDIT?'Corregir ahorro':'Ahorrar';
-    var sa=(B.saveAccts&&B.saveAccts.length)?B.saveAccts:accs;
+    var sa=((B.saveAccts&&B.saveAccts.length)?B.saveAccts:accs).slice();
+    if(v.to&&sa.indexOf(v.to)<0) sa.push(v.to);          // una cuenta archivada sigue siendo el destino de lo viejo
     var pres=(v.presupuesto===false)?'No':'Sí';
     h+='<div class="f"><label>¿Este ahorro ejecuta el presupuesto del mes?</label><select id="q_pres">'+
        opts(['Sí, es el ahorro presupuestado','No, es un traslado entre mis cuentas'],
@@ -3434,6 +3446,10 @@ function buildForm(v){
        '<div class="f"><label>Moneda</label><select id="q_cur">'+opts(['COP','USD'],v.currency||'COP')+'</select></div>'+
        '<div class="f2"><div class="f"><label>Sale de</label><select id="q_from">'+opts(accs,v.from)+'</select></div>'+
        '<div class="f"><label>Se aparta en</label><select id="q_to">'+opts(sa,v.to)+'</select></div></div>'+
+       '<div id="q_llegabox" style="display:none"><div class="f2b"><div class="f"><label id="q_llegalab"></label>'+
+         '<input id="q_llega" type="number" step="any" inputmode="decimal"></div>'+
+         '<div class="f"><label>Pesos por dólar</label><input id="q_tasa" type="number" step="any" inputmode="decimal"></div></div>'+
+         '<p class="hint" id="q_llegahint"></p></div>'+
        '<div class="f"><label>Quién</label><select id="q_who">'+who+'</select></div>'+
        '<p class="hint">Se guardan dos filas: la plata sale de la cuenta de origen y entra a la de destino. '+
        'El efectivo del hogar no cambia; lo que cambia es cuánta plata queda disponible para gastar.'+
@@ -3569,7 +3585,11 @@ function buildForm(v){
     el('q_cur').addEventListener('change',ch); ch();
   }
   if(el('q_pata')){ ['q_amt','q_cur','q_cat'].forEach(function(i){ el(i).addEventListener('input',function(){pintaPata(v);}); }); pintaPata(v); }
-  if(el('q_out')){['q_out','q_in','q_curout','q_curin'].forEach(function(i){el(i).addEventListener('input',fx);});}
+  if(el('q_out')){['q_out','q_in','q_curout','q_curin'].forEach(function(i){el(i).addEventListener('input',fx);});
+    [['q_from','q_curout'],['q_to','q_curin']].forEach(function(p){       // la moneda la pone la cuenta
+      var f=function(){ el(p[1]).value=curDe(el(p[0]).value)||el(p[1]).value; fx(); };
+      el(p[0]).addEventListener('change',f); f(); }); }
+  LLEGA=null; if(el('q_llega')) ligaLlega(v);
   if(el('q_date')){
     el('q_date').addEventListener('change',function(){
       if(!PERTOUCH){ var p=this.value.slice(0,7);
@@ -3605,6 +3625,39 @@ function perHint(){
 function syncPay(){
   var isCard=BOOT.cards.indexOf(el('q_pay').value)>=0;
   var b=el('q_cuotabox'); if(b) b.style.display=isCard?'grid':'none';
+}
+function curDe(n){ var a=((BOOT&&BOOT.accounts)||[]).filter(function(x){return x.name===n;})[0]; return a?a.cur:''; }
+/* Ahorro entre cuentas de distinta moneda: cuánto llegó de verdad, o a qué tasa.
+   Se escribe cualquiera de los dos y el otro se calcula. */
+var LLEGA=null;
+function ligaLlega(v){
+  var L=el('q_llega'), T=el('q_tasa'), modo='tasa', tocada=false;
+  function red(x,c){ var k=c==='USD'?100:1; return Math.round(x*k)/k; }
+  function pinta(){
+    var co=el('q_cur').value, ci=curDe(el('q_to').value)||co, dif=co!==ci;
+    el('q_llegabox').style.display=dif?'':'none';
+    if(dif){
+      var a=Math.abs(parseFloat(el('q_amt').value))||0, x;
+      el('q_llegalab').textContent=ci==='USD'?'Llegan (dólares)':'Llegan (pesos)';
+      if(modo==='llega'){ x=parseFloat(L.value)||0; T.value=(a&&x)?Math.round((co==='USD'?x/a:a/x)*100)/100:''; }
+      else { if(!tocada&&!T.value) T.value=Math.round((BOOT.rate||0)*100)/100||'';
+        x=parseFloat(T.value)||0; L.value=(a&&x)?red(co==='USD'?a*x:a/x,ci):''; }
+      el('q_llegahint').innerHTML='Es lo que va a sumar en <b>'+esc(el('q_to').value)+'</b>. Escribe lo que llegó de verdad o la tasa, y el otro se calcula solo.'+
+        (tocada?'':' Por ahora usa la tasa de Settings.');
+    }
+    if(el('q_sprev')) sprev();
+  }
+  if(v.inAmt&&v.inCur&&v.inCur!==v.currency){ L.value=v.inAmt; modo='llega'; tocada=true; }
+  L.addEventListener('input',function(){ modo='llega'; tocada=true; pinta(); });
+  T.addEventListener('input',function(){ modo='tasa'; tocada=true; pinta(); });
+  el('q_amt').addEventListener('input',pinta);
+  el('q_cur').addEventListener('change',function(){ modo='tasa'; pinta(); });
+  el('q_to').addEventListener('change',function(){ modo='tasa'; pinta(); });
+  el('q_from').addEventListener('change',function(){ modo='tasa'; el('q_cur').value=curDe(this.value)||el('q_cur').value; pinta(); });
+  if(!EDIT) el('q_cur').value=curDe(el('q_from').value)||el('q_cur').value;
+  LLEGA={pinta:pinta, distinta:function(){ return el('q_llegabox').style.display!=='none'; },
+    pesos:function(a){ return el('q_cur').value!=='USD'?a:(this.distinta()?(parseFloat(L.value)||0):a*(BOOT.rate||0)); }};
+  pinta();
 }
 /* Tasa entre lo que sale y lo que entra, siempre en pesos por dólar. */
 function tasaPar(o,co,i,ci){
@@ -3668,6 +3721,7 @@ function openEdit(row){
         desc:String(t.desc||'').replace(/ · (aparta|entra|sale)$/,''),
         amount:Math.abs(A.amount||0), currency:Acur||'COP',
         from:A.account, to:B3.account,
+        inAmt:Math.abs(B3.amount||0), inCur:(B3===t)?t.currency:B3.cur,
         category:alPres?Acat:'', presupuesto:alPres
       });
       EDIT.row=Arow;                       // updateSaving corrige el par desde esta fila
@@ -3730,6 +3784,27 @@ function alertaMetas(){
     'Borra una que ya no sirva antes de crear otra.</p></div>');
 }
 
+/* Quitar la marca de ahorro cambia el pasado: se pregunta antes, con la salida recomendada primero. */
+var CONFQ=false;
+function quitarAhorro(c){
+  msg('<b>«'+esc(c.name)+'» tiene historia como ahorro.</b> '+
+    (c.pagos?('Desde ahí se hi'+(c.pagos===1?'zo 1 pago':'cieron '+c.pagos+' pagos')+' de tarjeta. '):'')+
+    'Si le quitas la marca, esos pagos dejan de contar como pagados con ahorro'+
+    (c.dif?(' y lo que tu ahorro cubre de las tarjetas cambia en <b>'+money(Math.abs(c.dif))+'</b>'):'')+
+    '. Si ya no la usas, es mejor archivarla: conserva todo.'+
+    '<span class="cfm"><button class="btn s" id="qa_si">Quitar la marca</button>'+
+    '<button class="btn p" id="qa_ar">Archivar</button></span>','err');
+  el('qa_si').addEventListener('click',function(){ CONFQ=true; el('fSave').click(); });
+  el('qa_ar').addEventListener('click',archivarCuenta);
+  el('msg').scrollIntoView({block:'center'});
+}
+function archivarCuenta(){
+  if(BUSY) return; BUSY=true;
+  google.script.run.withSuccessHandler(function(r){ BUSY=false; closeAll(); if(r&&r.aviso) toast(esc(r.aviso),8000); refreshAll(); })
+    .withFailureHandler(function(e){ BUSY=false; msg('No pude archivarla: '+esc(e.message||e),'err'); })
+    .archiveAccount(Number(el('fDel').dataset.acc));
+}
+
 /* ── guardar ── */
 el('fSave').addEventListener('click',function(){
   if(BUSY)return; var btn=this;
@@ -3744,6 +3819,7 @@ el('fSave').addEventListener('click',function(){
   }
   function done(res){
     if(KIND==='cuenta'){
+      if(res&&res.confirmar){ quitarAhorro(res.confirmar); return; }
       closeAll();
       if(res&&res.aviso) toast(esc(res.aviso));
       refreshAll();                      // las listas del formulario también cambian
@@ -3908,6 +3984,7 @@ el('fSave').addEventListener('click',function(){
     go('saveAccountGoal',mc,mk); return;
   }
   if(KIND==='cuenta'){
+    var okq=CONFQ; CONFQ=false;
     var an=el('a_name').value.trim();
     if(!an){ msg('Ponle nombre a la cuenta.','err'); return; }
     var pay={name:an,cur:el('a_cur').value,savings:(el('a_sav').value==='Sí'),
@@ -3915,7 +3992,7 @@ el('fSave').addEventListener('click',function(){
              arch:(el('a_arch')?el('a_arch').value==='Sí':false),
              opening:(el('a_open')&&!el('a_open').disabled)?el('a_open').value:0,
              kind:AKIND, parent:(el('a_par')?el('a_par').value:''),
-             line:(el('a_line')&&el('a_line').value!=='— ninguna')?el('a_line').value:''};
+             line:(el('a_line')&&el('a_line').value!=='— ninguna')?el('a_line').value:'', confirma:okq};
     if(AKIND==='Bolsillo'&&!pay.parent){ msg('Escoge en qué cuenta vive el bolsillo.','err'); return; }
     var ai=Number(this.dataset.acc);
     if(ai<0) go('addAccount',pay); else go('saveAccount',ai,pay);
@@ -3950,10 +4027,12 @@ el('fSave').addEventListener('click',function(){
   if(KIND==='ahorro'){
     var sa=parseFloat(el('q_amt').value);
     if(!sa||sa<=0){msg('Escribe un monto mayor que cero.','err');return;}
+    var cruza=LLEGA&&LLEGA.distinta(), lle=cruza?parseFloat(el('q_llega').value):'';
+    if(cruza&&!(lle>0)){msg('Escribe cuánto llegó, o la tasa de cambio.','err');return;}
     var alPres=(el('q_pres')?el('q_pres').value.charAt(0)==='S':true);
     var pay2={period:per,date:date,desc:el('q_desc').value.trim(),
       category:alPres?el('q_cat').value:'',presupuesto:alPres,
-      amount:sa,curOut:el('q_cur').value,curIn:el('q_cur').value,
+      amount:sa,curOut:el('q_cur').value,curIn:cruza?curDe(el('q_to').value):el('q_cur').value,amountIn:lle,
       from:el('q_from').value,to:el('q_to').value,who:el('q_who').value};
     if(EDIT) return go('updateSaving',EDIT.row,pay2);
     return go('addSaving',pay2);
@@ -4055,7 +4134,11 @@ el('fDel').addEventListener('click',function(){
       google.script.run.withSuccessHandler(function(r){
         closeAll(); if(r&&r.aviso) toast(esc(r.aviso));
         setTimeout(function(){msg('');},2500); refreshAll();
-      }).withFailureHandler(function(e){msg('No pude borrar: '+esc(e.message||e),'err');})
+      }).withFailureHandler(function(e){
+        var m=String(e.message||e), ar=/archívala/.test(m);
+        msg('No pude borrar: '+esc(m)+(ar?'<span class="cfm"><button class="btn s" id="ad_ce">Cerrar</button><button class="btn p" id="ad_ar">Archivar</button></span>':''),'err');
+        if(ar){ el('ad_ce').addEventListener('click',function(){msg('');}); el('ad_ar').addEventListener('click',archivarCuenta); }
+      })
         .deleteAccount(Number(el('fDel').dataset.acc));
     });
     return;

@@ -215,7 +215,7 @@ Si pregunta si quieres reemplazar el manifiesto (`appsscript.json`), responde qu
 ## Limitaciones
 
 - Está pensada para Colombia: pesos, dólares y tarjetas con cuotas. Está en español, aunque la hoja tiene algunos títulos en inglés.
-- Hasta 24 meses, 48 categorías, 24 cuentas y bolsillos, 6 tarjetas, 5 créditos, 6 metas y 2 personas.
+- Hasta 24 meses, 48 categorías, 48 cuentas y bolsillos, 6 tarjetas, 5 créditos, 6 metas y 2 personas.
 - Necesita internet y no se conecta a los bancos: los movimientos se registran a mano.
 - Es una herramienta para organizarse, no asesoría financiera. Revisa los números contra tus extractos.
 

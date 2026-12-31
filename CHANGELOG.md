@@ -2,6 +2,15 @@
 
 La versión instalada aparece en el encabezado de la app (en computador).
 
+## hb41 · más cuentas y tasa real
+- Caben 48 cuentas y bolsillos (antes 24). La hoja se amplía sola al crear la cuenta 25, sin cambiar ningún saldo.
+- Ahorrar entre cuentas de distinta moneda: escribes cuánto llegó de verdad o la tasa, al crear y al corregir. Antes la entrada quedaba en la moneda de origen y no se veía en el saldo del destino.
+- Traslados: la moneda la pone la cuenta escogida.
+- Cambiar el nombre de una cuenta o tarjeta ya no daña el historial: se corrigen también las notas, y los pagos de tarjeta se siguen por su código interno.
+- Antes de quitar la marca de ahorro, la app avisa si hay pagos de tarjeta hechos desde esa cuenta y ofrece archivarla.
+- Al intentar borrar una cuenta con movimientos aparece el botón "Archivar".
+- Cuentas avisa si hay movimientos de una cuenta que ya no existe o en una moneda distinta a la de su cuenta.
+
 ## hb40 · cortes con cuotas
 - Tarjetas: una tarjeta con compras a cuotas ya queda "Saldado" al pagar el corte. Antes seguía pidiendo las cuotas de meses siguientes.
 - Cada tarjeta muestra qué cuota trae el próximo corte y cuánto queda para los siguientes.
