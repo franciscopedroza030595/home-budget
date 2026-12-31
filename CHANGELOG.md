@@ -1,0 +1,18 @@
+# Cambios
+
+La versión instalada aparece en el encabezado de la app (en computador).
+
+## hb34 · publicación
+- Primera versión en GitHub, con plantilla y guía de instalación.
+- "Actualizar hoja" ya no repite la sección de reembolsos en Notes.
+
+## hb33 · ingresos USD
+- Al corregir un ingreso en dólares se conserva su tasa original, y se puede escribir su valor en pesos.
+
+## hb32 · tasas
+- La tasa de cambio aparece en los movimientos y traslados con dólares.
+- Se puede corregir la parte que sale de un traslado.
+- Totales alineados en Cuentas.
+
+## hb31 · metas
+- Cada cuenta de ahorro se puede asignar a una meta.

@@ -1,0 +1,7 @@
+.DS_Store
+.clasp.json
+.clasprc.json
+# respaldos con datos reales: nunca van aquí
+personal/
+*.xlsx
+!plantilla/Home-Budget-plantilla.xlsx
