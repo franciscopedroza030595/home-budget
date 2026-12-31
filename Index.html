@@ -366,6 +366,35 @@ html:not(.movil) #anual .grid{grid-template-columns:repeat(3,1fr)}
 .bpar .l1{font-size:calc(14px + var(--up))}.bpar .l2{font-size:calc(12px + var(--up));color:var(--mut)}
 .anys{display:flex;gap:8px;margin-bottom:10px}.anys .bopt{min-height:40px;min-width:84px}
 .chart{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;box-shadow:var(--sh)}
+/* Cierre: un color por persona, el mismo en toda la pantalla; cifras en tinta oscura */
+#p-cierre{--p1:#2563A8;--p1b:#EAF2FB;--p1t:#163F70;--p2:#8B3A78;--p2b:#F8ECF5;--p2t:#5E2350}
+#p-cierre .sub{color:#57534E;font-size:calc(12px + var(--up))}
+#p-cierre .hint{color:#57534E}
+.cz-p1{--c:var(--p1);--cb:var(--p1b);--ct:var(--p1t)}.cz-p2{--c:var(--p2);--cb:var(--p2b);--ct:var(--p2t)}
+.cz{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);padding:14px;font-size:calc(14px + var(--up));font-variant-numeric:tabular-nums}
+.cz-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:10px;align-items:start}
+.cz-l{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.cz-l>:first-child{min-width:0;overflow-wrap:anywhere}.cz-l>:last-child{white-space:nowrap}
+.cz-n{font-size:calc(15px + var(--up));font-weight:700}
+.cz-d{color:#44403C;margin-top:3px}
+.cz-s{border-top:1px solid #EFE9E3;margin-top:11px;padding-top:11px}
+.cz-s .cz-l>b{color:var(--ct)}.cz-s .cz-l span b{font-size:calc(16px + var(--up))}.cz-s .cz-l span{color:#44403C}.cz-s .cz-l span b{color:var(--ink)}
+.cz-b{height:9px;border-radius:99px;background:#E9E3DD;overflow:hidden;margin:6px 0}.cz-b i{display:block;height:100%;border-radius:99px;background:var(--c)}
+.cz-r{text-align:right;font-size:calc(13px + var(--up));font-weight:700}
+.cz-t{font-size:calc(12px + var(--up));font-weight:700;border-radius:99px;padding:3px 10px}
+.cz-ok{color:#14532D}.cz-am{color:#854D0E}.cz-no{color:#991B1B}
+.cz-t.cz-ok{background:#E8F5EC}.cz-t.cz-am{background:#FCF5E3}.cz-t.cz-no{background:#FDEBEA}
+.cz-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cz-p{background:var(--cb);color:var(--ct);border-radius:12px;padding:12px}
+.cz-p .m{font-size:calc(17px + var(--up));font-weight:800;letter-spacing:-.02em;overflow-wrap:anywhere}
+.cz-p .x{font-size:calc(12px + var(--up));margin-top:7px;padding-top:7px;border-top:1px solid rgba(0,0,0,.09)}
+.cz-q{background:var(--accent-bg);color:#7C2D12;border-radius:12px;padding:12px;margin-top:10px}
+.cz-q b{display:block;font-size:calc(16px + var(--up))}.cz-q p{margin:5px 0 0;font-size:calc(12px + var(--up));line-height:1.45}
+.cz-f{display:flex;gap:6px;margin-bottom:10px}.cz-f:empty{display:none}
+.cz-f button{flex:1;min-height:44px;padding:0 4px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:#44403C;font-size:calc(12px + var(--up));font-weight:700;cursor:pointer}
+.cz-f button[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}
+#p-cierre .row.total .sub{font-weight:400}#c-veredicto:not(:empty){margin-top:10px}
+#p-cierre .row.total .cz-big{font-size:calc(20px + var(--up));font-weight:800;letter-spacing:-.02em}
 .hint{font-size:calc(12px + var(--up));line-height:1.5;color:var(--mut);margin:2px 0 0;padding:9px 11px;border-radius:9px;background:rgba(0,0,0,.035)}
 .hint.warn{background:#FFF1E7;color:#7C2D12}
 /* ── celular ── */
@@ -501,9 +530,11 @@ color:var(--ink);-webkit-text-fill-color:var(--ink)}   /* sin esto iOS lo pinta 
   </div>
 
   <div class="pane" id="p-cierre">
-    <h2>Plata realmente libre</h2><div class="list" id="c-libre"></div>
-    <h2>Plan contra real</h2><div id="c-cons"></div>
+    <div id="c-dos"></div>
+    <h2>Categoría por categoría</h2><div class="cz-f" id="c-filtro"></div><div id="c-cons"></div>
+    <h2>El mes en una mirada</h2><div id="c-mes"></div>
     <div id="c-veredicto"></div>
+    <h2>Patrimonio · lo que no se consume</h2><div id="c-patr"></div>
     <h2>Gastos pagados con ahorros</h2><div id="c-ahorros"></div>
     <h2>Qué hago con lo que sobró</h2><div id="c-asig"></div>
   </div>
@@ -693,7 +724,7 @@ el('period').addEventListener('change',function(){invalidar();load(this.value);}
 
 
 /* Disponible real del periodo que se está viendo. Una sola definición para
-   Inicio y Cierre:
+   Inicio:
      gastable (cuentas − ahorro) − deuda de tarjetas que se responde este mes
    sin contar: lo que cubre el ahorro, las cuotas de meses siguientes y los
    movimientos registrados con un periodo posterior al que se ve. */
@@ -1000,186 +1031,137 @@ function openAcct(v,pre){
 var ASIG={};                       // categoría -> destino elegido
 var DEST=['— sin decidir','Cubrir un exceso','Ahorrar','Abonar a tarjetas','Gasto personal','Dejarlo quieto'];
 
+var CFIL='t';                       // filtro de Cierre: todas, disparejas, se pasaron
 function renderCierre(){
-  var d=DATA; if(!d){ el('c-libre').innerHTML='<div class="empty">Cargando…</div>'; return; }
-  /* Misma definición que en Inicio: toda la deuda de tarjeta, no solo el corte. */
-  var D=dispoReal(d);
-  var cubre=D.cubre, fut=D.fut, reserva=D.ya;
-  var enCuentas=D.enCuentas, ahorro=D.ahorro;
-  var gastable=D.gast, libre=D.lib;
-
-  /* ── cascada ── */
-  function ln(l,v,sub,cls){return '<div class="row'+(cls==='total'?' total':'')+'"><span class="lbl">'+l+
-    (sub?'<div class="sub">'+sub+'</div>':'')+'</span><span class="amt" style="color:'+
-    (cls==='neg'?'#B91C1C':(cls==='total'?(v<0?'#B91C1C':'#C2410C'):'#1C1917'))+'">'+money(v)+'</span></div>';}
-  el('c-libre').innerHTML=
-    ln('En todas las cuentas',enCuentas,'incluye el ahorro'+
-        (D.adj.n?(' · sin '+money(D.adj.gast)+' de '+D.adj.n+' movimiento'+(D.adj.n===1?'':'s')+
-          ' con periodo posterior a '+esc(d.period)+(D.adj.items&&D.adj.items.length?(' ('+
-          D.adj.items.map(function(x){return esc(x.desc)+' · '+esc(x.period);}).join(', ')+')'):'')):''))+
-    ln('Menos el ahorro',-ahorro,(cubre>0
-        ? ('de ese ahorro, '+money(cubre)+' ya está comprometido con la tarjeta: queda '+money(ahorro-cubre)+' libre')
-        : 'no se toca salvo emergencia'),'neg')+
-    ln('Plata gastable',gastable,'')+
-    ln('Menos lo que deben en tarjetas',-reserva,'el corte cerrado y el que viene'+
-        (fut>0?(' · sin '+money(fut)+' de cuotas que se cobran en meses siguientes'):'')+
-        (cubre>0?(' · sin '+money(cubre)+' de gastos con ahorros, que se pagan desde el ahorro'):''),'neg')+
-    ln('Disponible real',libre,'esto es lo que de verdad pueden mover','total');
-
-  /* ── plan contra real ──
+  var d=DATA; if(!d){ el('c-cons').innerHTML='<div class="empty">Cargando…</div>'; return; }
+  /* ── categoría por categoría ──
      Dos naturalezas distintas, dos tratos distintos:
        CONSUMO (esencial y variable): pasarse es malo, ahorrarse es bueno. Manda el neto.
        PATRIMONIO (ahorro, inversión, deuda): ejecutar de MÁS es bueno — la plata sigue
        siendo tuya o baja lo que debes. No es un sobrecosto y no arrastra el neto. */
   var CONS={Essential:1,Variable:1}, PAT={Savings:1,Investment:1,Debt:1};
-  var PN=((BOOT&&BOOT.people&&BOOT.people.length>=2)?BOOT.people:['Persona 1','Persona 2'])
-          .filter(function(x){return x!=='Both'&&x!=='Ambos';});
-  if(PN.length<2) PN=[PN[0]||'Persona 1','Persona 2'];
-  var sob=0, exc=0, tn=0, pb=0, pa=0;
-  /* pagado y asignado por persona: consumo aparte de deuda, porque el ahorro
-     y la inversión de cada uno son suyos y no entran en el cuadre. */
-  var acA=0, acB=0, abA=0, abB=0, adA=0, adB=0, bdA=0, bdB=0, sinDuenno=0;
-  function pp(nom,pag,deb,dd){
-    /* Poner MÁS de lo asignado no es un error: es cubrir de más (verde).
-       Poner menos es lo que queda por cuadrar (ámbar). El rojo se reserva
-       para pasarse del presupuesto, que es otra cosa. */
-    var c=(Math.abs(dd)<1)?'#78716C':(dd>0?'#15803D':'#A16207');
-    return '<b>'+esc(nom)+'</b> '+money(pag)+' de '+money(deb)+
-      ' <span style="color:'+c+'">'+(Math.abs(dd)<1?'ok':((dd>0?'+':'−')+money(Math.abs(dd))))+'</span>';
+  var PN=((BOOT&&BOOT.people)||[]).filter(function(x){return x&&x!=='Both'&&x!=='Ambos';});
+  var dos=PN.length>=2;                                  // con una sola persona no hay nada que cuadrar
+  var sob=0, exc=0, tn=0, pb=0, pa=0, cb=0, ca=0, sinDuenno=0;
+  /* puesto y asignado por persona: gastos aparte de deuda. El ahorro y la
+     inversión de cada uno son suyos y no entran en el cuadre. */
+  var G=[{v:0,s:0},{v:0,s:0}], U=[{v:0,s:0},{v:0,s:0}];
+  /* Poner MÁS de lo asignado no es un error (verde). Poner menos es lo que queda
+     por cuadrar (ámbar). El rojo se reserva para pasarse del presupuesto. */
+  function difTxt(x){ return Math.abs(x)<1?'<span class="cz-ok">justo lo suyo</span>'
+    :(x>0?'<span class="cz-ok">'+money(x)+' más</span>':'<span class="cz-am">'+money(-x)+' menos</span>'); }
+  function barra(v,s){ return '<div class="cz-b"><i style="width:'+(s>0?Math.max(0,Math.min(100,v/s*100)):(v>0?100:0)).toFixed(1)+'%"></i></div>'; }
+  function lado(i,v,s){
+    if(Math.abs(v)<1&&Math.abs(s)<1) return '<div class="cz-s cz-p'+(i+1)+'"><div class="cz-l"><b>'+esc(PN[i])+'</b><span>no le toca</span></div></div>';
+    return '<div class="cz-s cz-p'+(i+1)+'"><div class="cz-l"><b>'+esc(PN[i])+'</b><span><b>'+money(v)+'</b> de '+money(s)+'</span></div>'+
+      barra(v,s)+'<div class="cz-r">'+difTxt(v-s)+'</div></div>';
   }
   var GRP=[['Essential','Esencial'],['Variable','Variable'],
            ['Debt','Deuda'],['Savings','Ahorro'],['Investment','Inversión']];
-  var todo=(d.budget||[]).slice();
-  var hh='';
+  var todo=(d.budget||[]).slice(), secs=[], cuenta={t:0,d:0,p:0};
   GRP.forEach(function(g){
-    var lista=todo.filter(function(r){return r.type===g[0];})
+    var lista=todo.filter(function(r){return r.type===g[0]&&(r.budget||r.actual||r.p1||r.p2);})
                   .sort(function(a,b2){return (a.budget-a.actual)-(b2.budget-b2.actual);});
     if(!lista.length) return;
-    var sb=lista.reduce(function(a,r){return a+r.budget;},0);
-    var sa=lista.reduce(function(a,r){return a+r.actual;},0);
-    hh+='<div class="bhead"><span>'+g[1]+(PAT[g[0]]?' · patrimonio':'')+'</span><span>'+money(sa)+' de '+money(sb)+'</span></div>';
-    hh+='<div class="list">'+lista.map(function(r){
-      var dif=r.budget-r.actual, sinplan=(!r.budget && r.actual>0), col, tag, val;
+    var sb=lista.reduce(function(a,r){return a+r.budget;},0), sa=lista.reduce(function(a,r){return a+r.actual;},0);
+    secs.push({nom:g[1]+(PAT[g[0]]?' · patrimonio':''), sa:sa, sb:sb, items:lista.map(function(r){
+      var dif=r.budget-r.actual, cls, tag, pasada=false;
       if(PAT[g[0]]){
         pb+=r.budget; pa+=r.actual;
-        if(dif<0){ col='#15803D'; tag='<span class="tag t-ok">de más</span>'; val='+'+money(-dif); }
-        else if(dif>0){ col='#A16207'; tag='<span class="tag t-close">'+(r.actual===0?'no se hizo':'quedó pendiente')+'</span>';
-                        val='+'+money(dif); }   // en positivo: esa plata sigue en la cuenta
-        else { col='#78716C'; tag='<span class="tag t-ok">completo</span>'; val='—'; }
+        if(Math.abs(dif)<1){ cls='ok'; tag='Completo'; }
+        else if(dif<0){ cls='ok'; tag=money(-dif)+' de más'; }
+        else { cls='am'; tag=r.actual===0?'No se hizo':'Falta '+money(dif); }
       } else {
-        if(sinplan){ tn+=r.actual; col='#B91C1C'; tag='<span class="tag t-none">sin plan</span>'; val=money(-r.actual); }
-        else if(dif<0){ exc+=-dif; col='#B91C1C'; tag='<span class="tag t-over">se pasó</span>'; val=money(dif); }
-        else if(dif>0){ sob+=dif; col='#15803D'; tag='<span class="tag t-ok">sobró</span>'; val='+'+money(dif); }
-        else { col='#78716C'; tag='<span class="tag t-ok">exacto</span>'; val='—'; }
+        cb+=r.budget; ca+=r.actual;
+        if(!r.budget && r.actual>0){ tn+=r.actual; cls='no'; tag='Sin plan'; pasada=true; }
+        else if(Math.abs(dif)<1){ cls='ok'; tag='Exacto'; }
+        else if(dif<0){ exc+=-dif; cls='no'; tag='Se pasó '+money(-dif); pasada=true; }
+        else { sob+=dif; cls='ok'; tag='Sobró '+money(dif); }
       }
-      var rf=(d.refunds&&d.refunds[r.cat])?d.refunds[r.cat]:0;
+      var rf=(d.refunds&&d.refunds[r.cat])?d.refunds[r.cat]:0, p1=r.p1||0, p2=r.p2||0;
       var shr=r.share||{mode:'%',val:50};
       var ba=(shr.mode==='$')?Math.min(shr.val,r.budget):r.budget*shr.val/100, bb=r.budget-ba;
-      var da=(r.p1||0)-ba, db=(r.p2||0)-bb;
-      if(CONS[g[0]]){ acA+=r.p1||0; acB+=r.p2||0; abA+=ba; abB+=bb;
-        sinDuenno+=Math.max(0,(r.actual||0)-(r.p1||0)-(r.p2||0)); }
-      else if(g[0]==='Debt'){ adA+=r.p1||0; adB+=r.p2||0; bdA+=ba; bdB+=bb; }
-      var quien=(r.p1||r.p2||r.budget)
-        ? ('<div class="sub">'+pp(PN[0],r.p1||0,ba,da)+' &nbsp;·&nbsp; '+pp(PN[1],r.p2||0,bb,db)+'</div>')
-        : '';
-      return '<div class="row"><span class="lbl">'+esc(r.cat)+
-        '<div class="sub">'+money(r.actual)+(r.budget?(' de '+money(r.budget)):' · sin presupuesto')+
-        (rf?(' · te devolvieron '+money(-rf)):'')+'</div>'+quien+'</span>'+tag+
-        '<span class="amt" style="color:'+col+'">'+val+'</span></div>';
-    }).join('')+'</div>';
+      var suelto=Math.max(0,(r.actual||0)-p1-p2), T=CONS[g[0]]?G:(g[0]==='Debt'?U:null);
+      if(T){ T[0].v+=p1; T[1].v+=p2; T[0].s+=ba; T[1].s+=bb; sinDuenno+=suelto; }
+      var f={t:true, d:dos&&Math.abs((p1-ba)-(p2-bb))>=1, p:pasada};
+      ['t','d','p'].forEach(function(k){ if(f[k]) cuenta[k]++; });
+      return {f:f, h:'<div class="cz"><div class="cz-l"><span class="cz-n">'+esc(r.cat)+'</span><span class="cz-t cz-'+cls+'">'+tag+'</span></div>'+
+        '<div class="cz-d">'+(dos?'Entre los dos: ':'Van ')+'<b>'+money(r.actual)+'</b>'+(r.budget?' de '+money(r.budget):' · sin presupuesto')+
+          (rf?' · les devolvieron '+money(-rf):'')+'</div>'+
+        (dos? lado(0,p1,ba)+lado(1,p2,bb)+(suelto>=1?'<div class="cz-s cz-l"><span>De los dos o sin Quién</span><b class="cz-am">'+money(suelto)+'</b></div>':'')
+            : '<div style="--c:var(--accent)">'+barra(r.actual,r.budget)+'</div>')+'</div>'};
+    })});
   });
-  var neto=sob-exc-tn, dif=pa-pb;
-  var sinEj=pb-pa, libreCierre=neto+sinEj;
-  function persona(nom,pag,asig){
-    var d2=pag-asig, ex=(Math.abs(d2)<1);
-    return '<div class="row"><span class="lbl">'+esc(nom)+'<div class="sub">pagó '+money(pag)+' de '+money(asig)+' asignados</div></span>'+
-      '<span class="amt" style="color:'+(ex?'#78716C':(d2>0?'#15803D':'#A16207'))+'">'+
-      (ex?'exacto':((d2>0?'+':'−')+money(Math.abs(d2))))+'</span></div>';
+  function pintaCats(){
+    if(!cuenta[CFIL]) CFIL='t';
+    el('c-filtro').innerHTML=cuenta.t?[['t','Todas'],['d','Disparejas'],['p','Se pasaron']].filter(function(x){return x[0]==='t'||cuenta[x[0]];})
+      .map(function(x){return '<button type="button" data-cf="'+x[0]+'" aria-pressed="'+(CFIL===x[0])+'">'+x[1]+' ('+cuenta[x[0]]+')</button>';}).join(''):'';
+    el('c-cons').innerHTML=secs.map(function(s){
+      var l=s.items.filter(function(x){return x.f[CFIL];}); if(!l.length) return '';
+      return '<div class="bhead"><span>'+s.nom+'</span><span>'+money(s.sa)+' de '+money(s.sb)+'</span></div><div class="cz-g">'+l.map(function(x){return x.h;}).join('')+'</div>';
+    }).join('')||'<div class="list"><div class="empty">Sin movimientos en este periodo.</div></div>';
   }
-  var cb=0, ca=0;
-  todo.forEach(function(r){ if(CONS[r.type]){ cb+=r.budget; ca+=r.actual; } });
-  hh+='<div class="bhead"><span>Consumo · el plan del mes</span><span></span></div>'+
-    '<div class="list">'+
-    '<div class="row"><span class="lbl">Presupuestado<div class="sub">esenciales + variables</div></span>'+
-      '<span class="amt">'+money(cb)+'</span></div>'+
-    '<div class="row"><span class="lbl">Gastado<div class="sub">incluye lo que no tenía presupuesto</div></span>'+
-      '<span class="amt">'+money(ca)+'</span></div>'+
-    '<div class="row"><span class="lbl">Sobró<div class="sub">en las categorías que no se agotaron</div></span>'+
-      '<span class="amt" style="color:#15803D">'+money(sob)+'</span></div>'+
-    '<div class="row"><span class="lbl">Se pasó<div class="sub">en las categorías excedidas</div></span>'+
-      '<span class="amt" style="color:#B91C1C">'+money(exc)+'</span></div>'+
-    (tn?('<div class="row"><span class="lbl">Sin presupuesto<div class="sub">categorías que nunca tuvieron plan</div></span>'+
-      '<span class="amt" style="color:#B91C1C">'+money(tn)+'</span></div>'):'')+
-    persona(PN[0],acA,abA)+persona(PN[1],acB,abB)+
-    (sinDuenno>0?('<div class="row"><span class="lbl">Sin dueño<div class="sub">movimientos sin la columna <b>Quién</b>: no entran en el cuadre de abajo</div></span>'+
-      '<span class="amt" style="color:#A16207">'+money(sinDuenno)+'</span></div>'):'')+
-    '<div class="row total"><span class="lbl">NETO DEL HOGAR<div class="sub">sobró − se pasó − sin presupuesto. Solo mide si el gasto respetó el plan</div></span>'+
-      '<span class="amt" style="color:'+(neto<0?'#B91C1C':'#15803D')+'">'+money(neto)+'</span></div>'+
-    /* Lo que se planeó apartar y no se apartó sigue en la cuenta. No entra en el
-       neto a propósito —si entrara, dejar de ahorrar taparía haberse pasado—
-       pero sí cambia cuánta plata quedó libre de verdad. */
-    '<div class="row"><span class="lbl">Sin ejecutar · ahorro, inversión y deuda<div class="sub">'+
-      (sinEj>=0?'planeado apartar '+money(pb)+', se apartó '+money(pa)+': esa plata sigue en la cuenta'
-              :'se apartó más de lo planeado, así que hay menos plata libre')+'</div></span>'+
-      '<span class="amt" style="color:#A16207">'+(sinEj>=0?'+':'−')+money(Math.abs(sinEj))+'</span></div>'+
-    '<div class="row total"><span class="lbl">EFECTIVO LIBRE AL CIERRE<div class="sub">'+
-      'neto del hogar + lo que no se apartó. Esto es lo que de verdad sobró en las cuentas este mes</div></span>'+
-      '<span class="amt" style="color:'+(libreCierre<0?'#B91C1C':'#15803D')+'">'+money(libreCierre)+'</span></div></div>';
+  el('c-filtro').onclick=function(e){ var b=e.target.closest('[data-cf]'); if(b){ CFIL=b.dataset.cf; pintaCats(); } };
+  pintaCats();
+
+  /* ── el mes: neto del hogar y efectivo libre al cierre ──
+     Lo que se planeó apartar y no se apartó sigue en la cuenta. No entra en el
+     neto a propósito —si entrara, dejar de ahorrar taparía haberse pasado—
+     pero sí cambia cuánta plata quedó libre de verdad. */
+  var neto=sob-exc-tn, dif=pa-pb, sinEj=pb-pa, libreCierre=neto+sinEj;
+  function mes(l,s,v,c){ return '<div class="row"><span class="lbl">'+l+'<div class="sub">'+s+'</div></span><span class="amt '+(c||'')+'">'+v+'</span></div>'; }
+  function grande(l,s,v){ return '<div class="row total"><span class="lbl">'+l+'<div class="sub">'+s+'</div></span><span class="amt cz-big '+(v<0?'cz-no':'cz-ok')+'">'+money(v)+'</span></div>'; }
+  el('c-mes').innerHTML='<div class="list">'+
+    mes('Presupuesto de gastos','esenciales + variables',money(cb))+
+    mes('Gastado','incluye lo que no tenía presupuesto',money(ca))+
+    mes('Sobró','en las categorías que no se agotaron','+'+money(sob),'cz-ok')+
+    mes('Se pasó','en las categorías excedidas',exc?'−'+money(exc):money(0),exc?'cz-no':'')+
+    (tn?mes('Sin presupuesto','categorías que nunca tuvieron plan','−'+money(tn),'cz-no'):'')+
+    grande('Neto del hogar','sobró − se pasó'+(tn?' − sin presupuesto':'')+'. Mide si el gasto respetó el plan',neto)+
+    mes('Sin ejecutar · ahorro, inversión y deuda',sinEj>=0
+      ?'planeado apartar '+money(pb)+', se apartó '+money(pa)+': esa plata sigue en la cuenta'
+      :'se apartó más de lo planeado, así que hay menos plata libre',(sinEj>=0?'+':'−')+money(Math.abs(sinEj)),'cz-am')+
+    grande('Libre al cierre','neto del hogar + lo que no se apartó: lo que de verdad sobró en las cuentas este mes',libreCierre)+'</div>';
 
   /* ── cuadre entre los dos ──
-     Cada uno tiene un asignado (Reparto) y un pagado real. La diferencia dice
+     Cada uno tiene un asignado (Reparto) y un puesto real. La diferencia dice
      quién puso de más. Para quedar parejos, medio camino: el sobrecosto o el
      ahorro del mes se reparte por igual sin importar quién lo generó. */
-  var dA=(acA+adA)-(abA+bdA), dB=(acB+adB)-(abB+bdB);
-  var trans=(dA-dB)/2;
-  var paga=(trans>0)?PN[1]:PN[0], recibe=(trans>0)?PN[0]:PN[1];
-  function cq(nom,pag,asig){
-    var d2=pag-asig;
-    return '<div class="row"><span class="lbl">'+esc(nom)+'<div class="sub">le tocaba '+money(asig)+' · puso '+money(pag)+'</div></span>'+
-      '<span class="amt" style="color:'+(Math.abs(d2)<1?'#78716C':(d2>0?'#15803D':'#A16207'))+'">'+
-      (Math.abs(d2)<1?'a mano':((d2>0?'+':'−')+money(Math.abs(d2))))+'</span></div>';
+  if(!dos) el('c-dos').innerHTML='';
+  else {
+    var A=[0,1].map(function(i){ return {v:G[i].v+U[i].v, s:G[i].s+U[i].s}; });
+    var dA=A[0].v-A[0].s, dB=A[1].v-A[1].s, trans=(dA-dB)/2;
+    var paga=trans>0?PN[1]:PN[0], recibe=trans>0?PN[0]:PN[1];
+    el('c-dos').innerHTML='<h2>Cuadre entre los dos</h2><div class="cz"><div class="cz-2">'+[0,1].map(function(i){
+      return '<div class="cz-p cz-p'+(i+1)+'"><b>'+esc(PN[i])+' puso</b><div class="m">'+money(A[i].v)+'</div>'+barra(A[i].v,A[i].s)+
+        '<div>le tocaba '+money(A[i].s)+'</div><b>'+difTxt(A[i].v-A[i].s)+'</b>'+
+        '<div class="x">Gastos: <b>'+money(G[i].v)+'</b> de '+money(G[i].s)+'</div>'+
+        ((U[i].v||U[i].s)?'<div class="x">Deuda: <b>'+money(U[i].v)+'</b> de '+money(U[i].s)+'</div>':'')+'</div>';}).join('')+'</div>'+
+      '<div class="cz-d cz-l" style="margin-top:11px"><span>En total</span><span><b>'+money(A[0].v+A[1].v)+'</b> de '+money(A[0].s+A[1].s)+'</span></div>'+
+      (sinDuenno>=1?'<div class="cz-d cz-l"><span>De los dos o sin Quién<div class="sub">no entra en el cuadre</div></span><b class="cz-am">'+money(sinDuenno)+'</b></div>':'')+
+      (Math.abs(trans)<1000
+        ? '<div class="cz-q"><b>Quedaron parejos</b><p>La diferencia es de menos de mil pesos. No hay nada que pasarse.</p></div>'
+        : '<div class="cz-q">Para quedar parejos<b>'+esc(paga)+' le debe '+money(Math.abs(trans))+' a '+esc(recibe)+'</b>'+
+          '<p>'+esc(recibe)+' puso '+money(Math.abs(dA-dB))+' más que '+esc(paga)+' frente a lo que le tocaba a cada uno. Con la mitad quedan iguales. '+
+          'Al pasarla <b style="display:inline;font-size:inherit">no la registres como movimiento</b>: el gasto ya quedó anotado y se contaría dos veces.</p></div>')+'</div>'+
+      '<p class="hint">Entran los gastos y el pago de deuda, que son de los dos. El ahorro y la inversión no: lo que cada uno guarda es suyo. '+
+      'Una categoría sin reparto se divide mitad y mitad; cámbialo en <b>Reparto</b>.</p>';
   }
-  hh+='<div class="bhead"><span>Cuadre entre los dos</span><span>consumo + deuda</span></div>'+
-    '<div class="list">'+
-    cq(PN[0],acA+adA,abA+bdA)+cq(PN[1],acB+adB,abB+bdB)+
-    '<div class="row total"><span class="lbl">Puesto entre los dos<div class="sub">contra '+money(abA+bdA+abB+bdB)+' asignados</div></span>'+
-      '<span class="amt">'+money(acA+adA+acB+adB)+'</span></div></div>';
-  hh+=(Math.abs(trans)<1000)
-    ? '<div class="action"><h3>Quedaron parejos</h3><p>Cada uno puso lo que le tocaba, con menos de mil pesos de diferencia. No hay nada que pasarse.</p></div>'
-    : ('<div class="action"><h3>Para quedar parejos: '+esc(paga)+' le pasa '+money(Math.abs(trans))+' a '+esc(recibe)+'</h3>'+
-       '<p>'+esc(recibe)+' puso '+money(Math.abs(dA-dB))+' más de lo que le correspondía frente a '+esc(paga)+'. '+
-       'La mitad de esa diferencia es lo que iguala a los dos.</p>'+
-       '<p class="mut">El traslado es entre ustedes: <b>no se registra como movimiento</b> ni afecta el presupuesto, '+
-       'porque el gasto ya quedó anotado cuando se pagó. Registrarlo lo contaría dos veces.</p></div>');
-  hh+='<p class="hint">El <b>ahorro</b> y la <b>inversión</b> no entran en el cuadre: lo que cada uno guarda es suyo, '+
-      'no es un gasto del hogar que el otro deba compensar. Sí entran el consumo y el pago de deuda, que son obligación de los dos.<br>'+
-      'Si una categoría no tiene reparto configurado se asume mitad y mitad. Ajústalo en <b>Reparto → toca la categoría</b>.</p>';
 
   /* Patrimonio, abierto por naturaleza para que se vea qué hay adentro. */
   var PL=[['Savings','Ahorro'],['Investment','Inversión'],['Debt','Pago de deuda']];
-  hh+='<div class="bhead"><span>Patrimonio · lo que NO se consume</span><span></span></div>'+
-    '<div class="list">'+
-    '<div class="row total"><span class="lbl" style="font-size:calc(11px + var(--up));letter-spacing:.04em">CONCEPTO</span>'+
-      '<span class="amt" style="min-width:96px;text-align:right;font-size:calc(11px + var(--up))">PLANEADO</span>'+
-      '<span class="amt" style="min-width:96px;text-align:right;font-size:calc(11px + var(--up))">EJECUTADO</span></div>'+
+  el('c-patr').innerHTML='<div class="list">'+
     PL.map(function(g){
-      var l=todo.filter(function(r){return r.type===g[0];});
-      if(!l.length) return '';
-      var b1=l.reduce(function(a,r){return a+r.budget;},0);
-      var a1=l.reduce(function(a,r){return a+r.actual;},0);
-      return '<div class="row"><span class="lbl">'+g[1]+'</span>'+
-        '<span class="amt" style="min-width:96px;text-align:right;color:#78716C">'+money(b1)+'</span>'+
-        '<span class="amt" style="min-width:96px;text-align:right;color:'+(a1>=b1?'#15803D':'#A16207')+'">'+money(a1)+'</span></div>';
+      var l=todo.filter(function(r){return r.type===g[0];}); if(!l.length) return '';
+      var b1=l.reduce(function(a,r){return a+r.budget;},0), a1=l.reduce(function(a,r){return a+r.actual;},0);
+      return mes(g[1],'planeado '+money(b1),money(a1),a1>=b1?'cz-ok':'cz-am');
     }).join('')+
     '<div class="row total"><span class="lbl">'+(dif>=0?'Construyeron de más':'Quedó pendiente')+
       '<div class="sub">'+(dif>=0?'la plata sigue siendo suya o bajó lo que deben: no es sobrecosto'
         :'plan que no se ejecutó: no es sobrante para gastar')+'</div></span>'+
-      '<span class="amt" style="color:'+(dif>=0?'#15803D':'#A16207')+'">'+(dif>=0?'+':'−')+money(Math.abs(dif))+'</span></div></div>'+
-    '<p class="hint"><b>Planeado</b> es lo que el presupuesto del mes pedía. <b>Ejecutado</b> es lo que de verdad se movió. '+
-    'El <b>pago de deuda</b> entra aquí porque abonar a un crédito no es gastar: baja lo que deben, así que sube el patrimonio igual que ahorrar.<br>'+
-    'Las compras a cuotas cuentan <b>solo la cuota de este mes</b>. Y ahorrar o abonar de más <b>no cuenta como pasarse</b>: '+
-    'por eso este bloque va aparte y no arrastra el neto de consumo.</p>';
-  el('c-cons').innerHTML=hh || '<div class="list"><div class="empty">Sin movimientos en este periodo.</div></div>';
+      '<span class="amt '+(dif>=0?'cz-ok':'cz-am')+'">'+(dif>=0?'+':'−')+money(Math.abs(dif))+'</span></div></div>'+
+    '<p class="hint">El <b>pago de deuda</b> entra aquí porque abonar baja lo que deben, así que sube el patrimonio igual que ahorrar. '+
+    'Las compras a cuotas cuentan <b>solo la cuota de este mes</b>. Ahorrar o abonar de más <b>no cuenta como pasarse</b>.</p>';
   pintarVeredicto(sob,exc,tn,d);
 
   /* ── asignación del sobrante ── */

@@ -2,6 +2,12 @@
 
 La versión instalada aparece en el encabezado de la app (en computador).
 
+## hb42 · cierre por persona
+- Cierre muestra cada categoría en una tarjeta: si se cumplió, y cuánto puso cada persona frente a lo que le tocaba, con su color y su barra. Filtros para ver solo las disparejas o las que se pasaron.
+- Arriba queda el cuadre entre los dos y quién le debe a quién. Si el hogar tiene una sola persona, esa parte no aparece.
+- El neto del hogar y lo libre al cierre están juntos en "El mes en una mirada".
+- Se quitó "Plata realmente libre" de Cierre: ya está en Inicio.
+
 ## hb41 · más cuentas y tasa real
 - Caben 48 cuentas y bolsillos (antes 24). La hoja se amplía sola al crear la cuenta 25, sin cambiar ningún saldo.
 - Ahorrar entre cuentas de distinta moneda: escribes cuánto llegó de verdad o la tasa, al crear y al corregir. Antes la entrada quedaba en la moneda de origen y no se veía en el saldo del destino.
