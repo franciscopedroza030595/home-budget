@@ -390,9 +390,6 @@ html:not(.movil) #anual .grid{grid-template-columns:repeat(3,1fr)}
 .cz-p .x{font-size:calc(12px + var(--up));margin-top:7px;padding-top:7px;border-top:1px solid rgba(0,0,0,.09)}
 .cz-q{background:var(--accent-bg);color:#7C2D12;border-radius:12px;padding:12px;margin-top:10px}
 .cz-q b{display:block;font-size:calc(16px + var(--up))}.cz-q p{margin:5px 0 0;font-size:calc(12px + var(--up));line-height:1.45}
-.cz-f{display:flex;gap:6px;margin-bottom:10px}.cz-f:empty{display:none}
-.cz-f button{flex:1;min-height:44px;padding:0 4px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:#44403C;font-size:calc(12px + var(--up));font-weight:700;cursor:pointer}
-.cz-f button[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}
 #p-cierre .row.total .sub{font-weight:400}#c-veredicto:not(:empty){margin-top:10px}
 #p-cierre .row.total .cz-big{font-size:calc(20px + var(--up));font-weight:800;letter-spacing:-.02em}
 .hint{font-size:calc(12px + var(--up));line-height:1.5;color:var(--mut);margin:2px 0 0;padding:9px 11px;border-radius:9px;background:rgba(0,0,0,.035)}
@@ -531,7 +528,7 @@ color:var(--ink);-webkit-text-fill-color:var(--ink)}   /* sin esto iOS lo pinta 
 
   <div class="pane" id="p-cierre">
     <div id="c-dos"></div>
-    <h2>Categoría por categoría</h2><div class="cz-f" id="c-filtro"></div><div id="c-cons"></div>
+    <h2>Categoría por categoría</h2><div id="c-cons"></div>
     <h2>El mes en una mirada</h2><div id="c-mes"></div>
     <div id="c-veredicto"></div>
     <h2>Patrimonio · lo que no se consume</h2><div id="c-patr"></div>
@@ -1028,10 +1025,6 @@ function openAcct(v,pre){
 /* ═════════════ CIERRE DEL MES ═════════════
    Sin automatismos: el panel muestra cada sobrante y cada exceso por separado
    y tú decides destino uno por uno. La decisión se convierte en un movimiento real. */
-var ASIG={};                       // categoría -> destino elegido
-var DEST=['— sin decidir','Cubrir un exceso','Ahorrar','Abonar a tarjetas','Gasto personal','Dejarlo quieto'];
-
-var CFIL='t';                       // filtro de Cierre: todas, disparejas, se pasaron
 function renderCierre(){
   var d=DATA; if(!d){ el('c-cons').innerHTML='<div class="empty">Cargando…</div>'; return; }
   /* ── categoría por categoría ──
@@ -1058,14 +1051,14 @@ function renderCierre(){
   }
   var GRP=[['Essential','Esencial'],['Variable','Variable'],
            ['Debt','Deuda'],['Savings','Ahorro'],['Investment','Inversión']];
-  var todo=(d.budget||[]).slice(), secs=[], cuenta={t:0,d:0,p:0};
+  var todo=(d.budget||[]).slice(), secs=[];
   GRP.forEach(function(g){
     var lista=todo.filter(function(r){return r.type===g[0]&&(r.budget||r.actual||r.p1||r.p2);})
                   .sort(function(a,b2){return (a.budget-a.actual)-(b2.budget-b2.actual);});
     if(!lista.length) return;
     var sb=lista.reduce(function(a,r){return a+r.budget;},0), sa=lista.reduce(function(a,r){return a+r.actual;},0);
     secs.push({nom:g[1]+(PAT[g[0]]?' · patrimonio':''), sa:sa, sb:sb, items:lista.map(function(r){
-      var dif=r.budget-r.actual, cls, tag, pasada=false;
+      var dif=r.budget-r.actual, cls, tag;
       if(PAT[g[0]]){
         pb+=r.budget; pa+=r.actual;
         if(Math.abs(dif)<1){ cls='ok'; tag='Completo'; }
@@ -1073,9 +1066,9 @@ function renderCierre(){
         else { cls='am'; tag=r.actual===0?'No se hizo':'Falta '+money(dif); }
       } else {
         cb+=r.budget; ca+=r.actual;
-        if(!r.budget && r.actual>0){ tn+=r.actual; cls='no'; tag='Sin plan'; pasada=true; }
+        if(!r.budget && r.actual>0){ tn+=r.actual; cls='no'; tag='Sin plan'; }
         else if(Math.abs(dif)<1){ cls='ok'; tag='Exacto'; }
-        else if(dif<0){ exc+=-dif; cls='no'; tag='Se pasó '+money(-dif); pasada=true; }
+        else if(dif<0){ exc+=-dif; cls='no'; tag='Se pasó '+money(-dif); }
         else { sob+=dif; cls='ok'; tag='Sobró '+money(dif); }
       }
       var rf=(d.refunds&&d.refunds[r.cat])?d.refunds[r.cat]:0, p1=r.p1||0, p2=r.p2||0;
@@ -1083,26 +1076,16 @@ function renderCierre(){
       var ba=(shr.mode==='$')?Math.min(shr.val,r.budget):r.budget*shr.val/100, bb=r.budget-ba;
       var suelto=Math.max(0,(r.actual||0)-p1-p2), T=CONS[g[0]]?G:(g[0]==='Debt'?U:null);
       if(T){ T[0].v+=p1; T[1].v+=p2; T[0].s+=ba; T[1].s+=bb; sinDuenno+=suelto; }
-      var f={t:true, d:dos&&Math.abs((p1-ba)-(p2-bb))>=1, p:pasada};
-      ['t','d','p'].forEach(function(k){ if(f[k]) cuenta[k]++; });
-      return {f:f, h:'<div class="cz"><div class="cz-l"><span class="cz-n">'+esc(r.cat)+'</span><span class="cz-t cz-'+cls+'">'+tag+'</span></div>'+
+      return '<div class="cz"><div class="cz-l"><span class="cz-n">'+esc(r.cat)+'</span><span class="cz-t cz-'+cls+'">'+tag+'</span></div>'+
         '<div class="cz-d">'+(dos?'Entre los dos: ':'Van ')+'<b>'+money(r.actual)+'</b>'+(r.budget?' de '+money(r.budget):' · sin presupuesto')+
           (rf?' · les devolvieron '+money(-rf):'')+'</div>'+
         (dos? lado(0,p1,ba)+lado(1,p2,bb)+(suelto>=1?'<div class="cz-s cz-l"><span>De los dos o sin Quién</span><b class="cz-am">'+money(suelto)+'</b></div>':'')
-            : '<div style="--c:var(--accent)">'+barra(r.actual,r.budget)+'</div>')+'</div>'};
+            : '<div style="--c:var(--accent)">'+barra(r.actual,r.budget)+'</div>')+'</div>';
     })});
   });
-  function pintaCats(){
-    if(!cuenta[CFIL]) CFIL='t';
-    el('c-filtro').innerHTML=cuenta.t?[['t','Todas'],['d','Disparejas'],['p','Se pasaron']].filter(function(x){return x[0]==='t'||cuenta[x[0]];})
-      .map(function(x){return '<button type="button" data-cf="'+x[0]+'" aria-pressed="'+(CFIL===x[0])+'">'+x[1]+' ('+cuenta[x[0]]+')</button>';}).join(''):'';
-    el('c-cons').innerHTML=secs.map(function(s){
-      var l=s.items.filter(function(x){return x.f[CFIL];}); if(!l.length) return '';
-      return '<div class="bhead"><span>'+s.nom+'</span><span>'+money(s.sa)+' de '+money(s.sb)+'</span></div><div class="cz-g">'+l.map(function(x){return x.h;}).join('')+'</div>';
-    }).join('')||'<div class="list"><div class="empty">Sin movimientos en este periodo.</div></div>';
-  }
-  el('c-filtro').onclick=function(e){ var b=e.target.closest('[data-cf]'); if(b){ CFIL=b.dataset.cf; pintaCats(); } };
-  pintaCats();
+  el('c-cons').innerHTML=secs.map(function(s){
+    return '<div class="bhead"><span>'+s.nom+'</span><span>'+money(s.sa)+' de '+money(s.sb)+'</span></div><div class="cz-g">'+s.items.join('')+'</div>';
+  }).join('')||'<div class="list"><div class="empty">Sin movimientos en este periodo.</div></div>';
 
   /* ── el mes: neto del hogar y efectivo libre al cierre ──
      Lo que se planeó apartar y no se apartó sigue en la cuenta. No entra en el
@@ -1164,24 +1147,41 @@ function renderCierre(){
     'Las compras a cuotas cuentan <b>solo la cuota de este mes</b>. Ahorrar o abonar de más <b>no cuenta como pasarse</b>.</p>';
   pintarVeredicto(sob,exc,tn,d);
 
-  /* ── asignación del sobrante ── */
-  var pos=todo.filter(function(r){return CONS[r.type] && r.budget-r.actual>0;});
-  if(!pos.length){ el('c-asig').innerHTML='<div class="list"><div class="empty">Ninguna categoría de consumo quedó por debajo del plan.</div></div>'; return; }
-  el('c-asig').innerHTML=
-    '<div class="list">'+pos.map(function(r){
-      var dif=r.budget-r.actual, k=r.cat;
-      return '<div class="row"><span class="lbl">'+esc(k)+'<div class="sub">sobró '+money(dif)+'</div></span>'+
-        '<select class="csel" data-cat="'+esc(k)+'" data-amt="'+dif+'">'+
-        DEST.map(function(x){return '<option'+(ASIG[k]===x?' selected':'')+'>'+x+'</option>';}).join('')+
-        '</select></div>';
-    }).join('')+'</div>'+
-    '<div class="list" id="c-asigsum"></div>'+
-    '<p class="hint">Nada se mueve solo. Escoge un destino por categoría; cuando decidas ahorrar o abonar, '+
-    'el botón de abajo abre el formulario con el monto ya puesto.</p>';
-  [].forEach.call(document.querySelectorAll('.csel'),function(sel){
-    sel.addEventListener('change',function(){ ASIG[this.dataset.cat]=this.value; sumAsig(pos); });
-  });
-  sumAsig(pos);
+  pintarSobrante(d,sob,exc+tn,neto,sinEj);
+}
+
+/* Qué se puede mover de verdad. Lo que sobró en una categoría primero cubre lo que
+   se pasó en otra: solo queda para decidir el neto. Y se recorta dos veces más:
+     · lo que ya se apartó por encima del plan (ese sobrante ya se usó)
+     · el Disponible real: no se puede ahorrar plata que hoy no está en las cuentas */
+function pintarSobrante(d,sob,falta,neto,sinEj){
+  var extra=Math.max(0,-sinEj), hoy=dispoReal(d).lib, plan=neto-extra, puede=Math.floor(Math.max(0,Math.min(plan,hoy)));
+  function ln(l,s,v,c,t){ return '<div class="row'+(t?' total':'')+'"><span class="lbl">'+l+(s?'<div class="sub">'+s+'</div>':'')+
+    '</span><span class="amt '+(c||'')+(t?' cz-big':'')+'">'+v+'</span></div>'; }
+  var h='<div class="list">'+ln('Sobró en categorías','',money(sob))+
+    (falta>=1?ln('Cubre lo que se pasó','otras categorías y gastos sin plan','−'+money(falta),'cz-no'):'')+
+    (extra>=1?ln('Ya apartaron de más','en ahorro, inversión o deuda, por encima del plan','−'+money(extra),'cz-am'):'')+
+    (plan>=1&&hoy<plan?ln('Disponible real hoy','es menos que lo que sobró en el plan: ese es el tope',money(hoy),hoy<0?'cz-no':'cz-am'):'')+
+    ln('Pueden mover','',money(puede),puede?'cz-ok':'cz-no',true)+'</div>';
+  if(puede<1){
+    h+='<p class="hint"><b>No queda nada para repartir.</b> '+(sob<1?'Ninguna categoría de gasto quedó por debajo del plan.':neto<0
+      ?'Lo que sobró en unas categorías no alcanzó para cubrir lo que se pasó en otras.'
+      :(plan<1?'Lo que sobró ya se usó.':'En el plan sobró, pero esa plata hoy no está disponible en las cuentas.'))+'</p>';
+  } else {
+    h+='<div class="cz" style="margin-top:10px"><div class="f" style="margin:0"><label for="c-monto">¿Cuánto quieren mover?</label>'+
+      '<input id="c-monto" type="number" inputmode="decimal" min="1" max="'+puede+'" value="'+puede+'" aria-describedby="c-merr"></div>'+
+      '<div class="cz-no" id="c-merr" aria-live="polite" style="font-size:calc(13px + var(--up));margin-top:5px"></div>'+
+      '<div class="cfm"><button type="button" class="btn p" data-mv="ahorro">Ahorrarlo</button>'+
+      '<button type="button" class="btn s" data-mv="pagotc">Abonar a tarjeta</button></div></div>'+
+      '<p class="hint">Nada se mueve solo: el botón abre el formulario con el monto puesto y ustedes confirman. También pueden dejarlo quieto.</p>';
+  }
+  var box=el('c-asig'); box.innerHTML=h;
+  box.onclick=function(e){
+    var b=e.target.closest('[data-mv]'); if(!b) return;
+    var v=parseFloat(el('c-monto').value)||0;
+    if(v<=0||v>puede){ el('c-merr').textContent=v<=0?'Escribe un monto mayor que cero.':'Lo máximo que pueden mover es '+money(puede)+'.'; return; }
+    el('c-merr').textContent=''; preFill(b.dataset.mv,'',v);
+  };
 }
 
 /* Qué hacer con el resultado del mes. La regla es simple y hay que decirla:
@@ -1193,12 +1193,12 @@ function pintarVeredicto(sob,exc,tn,d){
   var h='';
   if(falta<=0){
     h+='<div class="action"><h3>Nada que cubrir</h3><p>Ninguna categoría de consumo se pasó y todo el gasto tenía plan. '+
-       'Los '+money(sob)+' que sobraron son tuyos para decidir abajo.</p></div>';
+       'Los '+money(sob)+' que sobraron quedan libres: abajo ven cuánto pueden mover.</p></div>';
   } else if(neto>=0){
     h+='<div class="action"><h3>Alcanza con lo que sobró</h3>'+
        '<p>Se gastaron <b>'+money(falta)+'</b> de más entre categorías excedidas y gastos sin plan. '+
        'Como sobraron '+money(sob)+' en otras, el mes se cubre solo y quedan <b>'+money(neto)+'</b> libres.</p>'+
-       '<p class="mut">No hay que sacar nada del ahorro. Lo que queda lo asignas abajo.</p></div>';
+       '<p class="mut">No hay que sacar nada del ahorro. Abajo ven cuánto pueden mover.</p></div>';
   } else {
     h+='<div class="action"><h3>No alcanza: faltan '+money(-neto)+'</h3>'+
        '<p>En consumo se gastaron <b>'+money(falta)+'</b> de más y solo sobraron '+money(sob)+' en otras categorías de consumo. '+
@@ -1224,30 +1224,14 @@ function pintarVeredicto(sob,exc,tn,d){
     r.addEventListener('click',function(){ openEdit(Number(r.dataset.row)); });
   });
 }
-function sumAsig(pos){
-  var tot={}, sind=0, all=0;
-  pos.forEach(function(r){
-    var dif=r.budget-r.actual, dst=ASIG[r.cat]||DEST[0]; all+=dif;
-    if(dst===DEST[0]) sind+=dif; else tot[dst]=(tot[dst]||0)+dif;
-  });
-  var h='';
-  Object.keys(tot).forEach(function(k){
-    var act=(k==='Ahorrar')?'ahorro':((k==='Abonar a tarjetas')?'pagotc':null);
-    h+='<div class="row"><span class="lbl">'+esc(k)+'</span><span class="amt">'+money(tot[k])+'</span>'+
-       (act?'<button class="mini" onclick="preFill(\''+act+'\',\'\','+tot[k]+')">registrar</button>':'')+'</div>';
-  });
-  h+='<div class="row total"><span class="lbl">Sin decidir</span><span class="amt" style="color:'+
-     (sind>0?'#A16207':'#78716C')+'">'+money(sind)+'</span></div>'+
-     '<div class="row total"><span class="lbl">Sobrante total de consumo</span><span class="amt" style="color:#C2410C">'+
-     money(all)+'</span></div>';
-  el('c-asigsum').innerHTML=h;
-}
-
 function preFill(kind,cat,amt){
   EDIT=null; KIND=kind; PERTOUCH=false; buildForm();
   openSheet('sh-form');
   setTimeout(function(){
-    if(el('q_amt')) el('q_amt').value=Math.round(amt);
+    /* el sobrante está en pesos: si la primera cuenta es en dólares, arranca en una de pesos */
+    var f=el('q_from'), c=((BOOT&&BOOT.accounts)||[]).filter(function(a){return a.cur!=='USD'&&!a.arch;})[0];
+    if(f&&c&&curDe(f.value)==='USD'){ f.value=c.name; f.dispatchEvent(new Event('change')); }
+    if(el('q_amt')){ el('q_amt').value=Math.round(amt); el('q_amt').dispatchEvent(new Event('input')); }
     if(cat && el('q_cat')){ var o=el('q_cat'); for(var i=0;i<o.options.length;i++){ if(o.options[i].value===cat){o.selectedIndex=i;break;} } }
     if(el('q_desc')) el('q_desc').value=cat?('Cierre '+el('period').value+' · '+cat):('Cierre '+el('period').value);
   },30);

@@ -2,6 +2,11 @@
 
 La versión instalada aparece en el encabezado de la app (en computador).
 
+## hb44 · sobrante real
+- "Qué hago con lo que sobró" descuenta primero lo que se pasó en otras categorías y los gastos sin plan. Solo deja mover el neto, y nunca más que el Disponible real de hoy.
+- Si no queda nada, lo dice y no ofrece registrar.
+- Cierre muestra todas las categorías, sin filtros.
+
 ## hb43 · cuentas en desuso
 - Una cuenta en desuso ya no aparece en Ahorro ni se puede escoger al registrar un movimiento. Para usarla, primero se pone en uso desde Cuentas.
 - Al corregir un movimiento viejo se conserva su cuenta, aunque esté en desuso.
