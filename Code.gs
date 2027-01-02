@@ -153,7 +153,7 @@ const TRF='↔ Transfer', PAY='💳 Card Payment';
 
 /* Sello de versión: se muestra en la app para saber qué código está desplegado.
    Si la app no muestra este mismo texto, estás viendo una versión vieja. */
-const BUILD='hb44 · sobrante real';
+const BUILD='hb45 · tarjeta mes a mes';
 
 /* Sin addMetaTag. La excepción no la lanza la llamada sino el renderizado
    posterior, así que un try/catch no la puede atrapar: la única salida es
@@ -537,6 +537,39 @@ function cortes_(){
   });
 }
 
+/* Lo que se debe de cada tarjeta, partido por PERIODO y no por corte: una tarjeta que
+   corta a mitad de mes junta en un solo corte gastos de dos meses, y para empezar el
+   mes limpio hay que saber cuánto es de cada uno.
+     · mes: el periodo en curso. En los últimos días del mes ya puede haber compras
+       registradas con el periodo siguiente: desde la primera, ese es el mes en curso.
+     · act: cargos de ese periodo (compras, cuota del mes, menos devoluciones)
+     · later: cuotas de periodos posteriores */
+function cardMonths_(){
+  const ss=SS(), hoy=iso_(new Date()), sh=ss.getSheetByName(S.tx), last=sh.getLastRow();
+  const ix=function(p){ return (+p.slice(0,4))*12+(+p.slice(5,7)); };
+  const v=(last>=TX0)? sh.getRange(TX0,2,last-TX0+1,21).getValues() : [], cargos=[];
+  let mes=ix(hoy);
+  v.forEach(function(r){                                                  // B..V
+    const card=String(r[9]||'').trim(), cop=nn_(r[7]), p=per_(r[0]);
+    if(!card || !cop || r[4]==='Transfer' || !/^\d{4}-\d{2}$/.test(p)) return;
+    const n=Math.round(nn_(r[11])), m0=nn_(r[18]), m1=nn_(r[19]), plazo=n>1 && cop>0 && m0 && m1;
+    cargos.push({card:card, cop:cop, n:plazo?n:1, m0:plazo?m0:ix(p), m1:plazo?m1:ix(p)});
+    if(+hoy.slice(8,10)>=20 && ix(p)===ix(hoy)+1) mes=ix(hoy)+1;
+  });
+  const out={mes:Math.floor((mes-1)/12)+'-'+('0'+((mes-1)%12+1)).slice(-2), cards:{}};
+  const de=function(c){ return out.cards[c]=out.cards[c]||{act:0,later:0}; };
+  cargos.forEach(function(c){
+    const q=de(c.card), cuota=c.cop/c.n;
+    if(c.n===1){ if(c.m0>=mes) q.act+=c.cop; return; }
+    if(mes>=c.m0 && mes<=c.m1) q.act+=cuota;
+    q.later+=cuota*(mes<c.m0? c.n : Math.max(0,Math.min(c.n,c.m1-mes)));
+  });
+  ss.getSheetByName(S.set).getRange(108,2,12,11).getValues().forEach(function(r){   // heredadas
+    const n=String(r[0]||'').trim(), cap=nn_(r[10]); if(n && cap>0) de(n).later+=cap;
+  });
+  return out;
+}
+
 /* Capital de compras a cuotas que se cobra en MESES SIGUIENTES, por tarjeta.
    La deuda de la tarjeta incluye la compra completa desde el primer día, pero
    este mes el banco solo cobra la cuota. Las cuotas siguientes las paga el
@@ -712,7 +745,17 @@ function dashboard_(){
   const instByCard=db.getRange('B96:I98').getValues().filter(r=>r[0]).map(r=>({
     card:r[0],plans:num_(r[1]),pending:num_(r[2]),interest:num_(r[3]),
     monthlyOld:num_(r[4]),months:num_(r[5]),monthlyNew:num_(r[6]),monthly:num_(r[7])}));
+  const meses=cardMonths_(), deben={}; cards.forEach(function(k){ deben[String(k.name).trim()]=Math.max(0,k.balance); });
   const cycles=cortes_().map(function(c){
+    /* Los pagos tapan primero lo más viejo: lo que no es del mes en curso ni de
+       cuotas futuras es lo que falta de los meses anteriores. Si el extracto de un
+       corte de un mes anterior pide más que eso, manda el extracto. */
+    const q=meses.cards[String(c.name).trim()]||{act:0,later:0}, t=deben[String(c.name).trim()]||0;
+    const x0=Math.min(t,q.later), a0=Math.min(t-x0,Math.max(0,q.act));
+    let ant=t-x0-a0; if(ant<1) ant=0;
+    if(c.source==='extracto' && c.cutIso && c.cutIso.slice(0,7)<meses.mes) ant=Math.min(t,Math.max(ant,c.reserve));
+    c.mes=meses.mes; c.mesAnt=ant; c.mesAct=Math.min(t-ant,a0); if(c.mesAct<1) c.mesAct=0;
+    c.cerrado=!!c.cutIso && c.cutIso<=iso_(new Date());
     c.cut=fdate_(c.cutD); c.due=fdate_(c.dueD); delete c.cutD; delete c.dueD; return c;   // las fechas no viajan a la app
   });
   const shmap=shareMap_(ss.getSheetByName(S.set));

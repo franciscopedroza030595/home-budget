@@ -272,6 +272,15 @@ grid-template-columns:52px minmax(0,1fr) auto;align-items:center;column-gap:12px
 .cyc .amt2{text-align:right}.cyc .amt2 b{display:block;font-size:17px;font-weight:800;white-space:nowrap}
 .cyc .amt2 span{display:block;font-size:calc(11px + var(--up));color:var(--faint);margin-top:2px;max-width:110px;margin-left:auto}
 .cyc .det{grid-column:1/-1;border-top:1px solid var(--line);padding-top:9px;display:flex;flex-wrap:wrap;gap:4px 16px;font-size:calc(12px + var(--up));color:var(--mut)}
+/* lo que se debe de la tarjeta, mes por mes */
+.cyc .ms{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cyc .ms>div{border-radius:12px;padding:10px 12px;background:#F5F1ED;color:#44403C;font-size:calc(12px + var(--up));font-variant-numeric:tabular-nums}
+.cyc .ms .m{display:block;font-size:calc(17px + var(--up));font-weight:800;letter-spacing:-.02em;color:var(--ink);overflow-wrap:anywhere}
+.cyc .ms .k{font-weight:700}
+.cyc .ms .debe{background:#FCF5E3;color:#713F12}.cyc .ms .debe .m{color:#713F12}
+.cyc .ms .ok{background:#E8F5EC;color:#14532D}.cyc .ms .ok .m{color:#14532D}
+.cyc .ms button{min-height:44px;border:0;border-radius:10px;padding:0 6px;font-size:calc(13px + var(--up));font-weight:700;cursor:pointer;background:var(--accent);color:#fff}
+.cyc .ms button.s{background:#F5F1ED;color:var(--ink)}.cyc .ms button.solo{grid-column:1/-1}
 .cyc .det b{color:var(--ink);font-weight:700}
 .cyc .det .note{flex-basis:100%;color:var(--faint);font-size:calc(11px + var(--up))}
 .fab{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:40;background:var(--accent);
@@ -1237,6 +1246,12 @@ function preFill(kind,cat,amt){
   },30);
 }
 
+/* Pago de tarjeta con la tarjeta y el monto ya puestos. */
+function pagarTarjeta(nom,amt){
+  preFill('pagotc','',amt);
+  setTimeout(function(){ el('q_card').value=nom; el('q_desc').value=''; },40);
+}
+
 /* Refrescar el ancla de una tarjeta con el extracto. */
 function openCard(row,name,bal){
   EDIT=null; KIND='card';
@@ -2148,9 +2163,21 @@ function renderCards(d){
     c=Object.assign({},c,{current:Math.max(0,(c.current||0)-despues)});
     var saldado=c.reserve<=0, abierto=(c.current>0 && c.reserve<=0);
     var cls=saldado?'done':(c.days<=3?'urgent':(c.days<=7?'soon':''));
+    /* mes por mes: lo que falta de los meses anteriores y lo que va del actual */
+    var MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+    var mi=Number(String(c.mes||'').slice(5,7)), este=MES[mi-1]||'este mes', antes=MES[(mi+10)%12]||'el mes anterior';
+    var ma=c.mesAnt||0, mc=c.mesAct||0, ms='';
+    function pg(v,t,cl){ return '<button type="button" class="'+cl+'" data-pg="'+Math.round(v)+'" data-pn="'+esc(c.name)+'">'+t+'</button>'; }
+    if(ma+mc>=1) ms='<div class="ms"><div class="'+(ma>=1?'debe':'ok')+'"><span class="k">Hasta '+antes+'</span><span class="m">'+money(ma)+'</span>'+
+        (ma>=1?'falta por pagar':'todo pagado')+'</div>'+
+      '<div><span class="k">'+este.charAt(0).toUpperCase()+este.slice(1)+'</span><span class="m">'+money(mc)+'</span>'+(mc>=1?'por pagar, va del mes':'sin gastos por pagar')+'</div>'+
+      (ma>=1?pg(ma,'Pagar '+antes,mc>=1?'':'solo'):'')+(mc>=1?pg(ma+mc,ma>=1?'Pagar todo':'Pagar lo que va de '+este,ma>=1?'s':'s solo'):'')+'</div>';
     var det='';
     if(c.paid>0) det+='<span>Pidió el corte <b>'+money(c.statement)+'</b></span><span>Ya pagaron <b>'+money(c.paid)+'</b></span>';
-    if(c.current>0) det+='<span>Para el próximo corte <b>'+money(c.current)+'</b></span>';
+    if(c.current>0) det+=(saldado&&ma>=1&&mc>=1&&Math.abs(c.current-ma-mc)<2)
+      ? '<span>El próximo corte cobra los dos meses: <b>'+money(c.current)+'</b></span>'
+      : '<span>Para el próximo corte <b>'+money(c.current)+'</b></span>';
+    if(k.fromSavings>0) det+='<span>De esta deuda, <b>'+money(k.fromSavings)+'</b> se paga con el ahorro</span>';
     if(despues>0) det+='<span>Cuotas de cortes siguientes <b>'+money(despues)+'</b></span>';
     if(!saldado){
       det+= (c.source==='extracto')
@@ -2162,12 +2189,14 @@ function renderCards(d){
       (saldado?'al día':'días')+'</span></div>'+
       '<div class="body"><div class="t">'+esc(c.name)+'</div><div class="s">corte '+esc(c.cut)+
       ' · pagar antes del '+esc(c.due)+'</div></div><div class="amt2"><b>'+
-      (saldado?'Saldado':money(c.reserve))+'</b><span>'+
-      (saldado ? 'nada pendiente' : ('por reservar'+(c.source?(' · '+esc(c.source)):'')))+'</span></div>'+
-      (det?'<div class="det">'+det+'</div>':'')+'</div>';
+      (saldado?(c.cerrado===false?'Aún no corta':'Saldado'):money(c.reserve))+'</b><span>'+
+      (saldado ? (c.cerrado===false?'nada vencido':(ma+mc>=1?'el corte del '+esc(c.cut):'nada pendiente')) : ('por reservar'+(c.source?(' · '+esc(c.source)):'')))+'</span></div>'+
+      ms+(det?'<div class="det">'+det+'</div>':'')+'</div>';
   }).join('')+'</div>':'';
   [].forEach.call(el('cycles').querySelectorAll('[data-cyc]'),function(b){
-    b.addEventListener('click',function(){
+    b.addEventListener('click',function(e){
+      var p=e.target.closest('[data-pg]');
+      if(p){ pagarTarjeta(p.dataset.pn,Number(p.dataset.pg)); return; }
       if(!Number(this.dataset.cyc)) return;
       openCorte(Number(this.dataset.cyc), this.dataset.nm, this.dataset.cut, Number(this.dataset.st));
     });

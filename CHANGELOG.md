@@ -2,6 +2,12 @@
 
 La versión instalada aparece en el encabezado de la app (en computador).
 
+## hb45 · tarjeta mes a mes
+- Cada tarjeta muestra por separado lo que falta de los meses anteriores y lo que va del mes, según el periodo de cada compra. Sirve sobre todo para las que cortan a mitad de mes y juntan dos meses en un corte.
+- Los pagos descuentan primero lo más viejo. Las cuotas de meses siguientes no se suman.
+- Botones para pagar solo el mes anterior o todo: abren el pago con la tarjeta y el monto puestos.
+- Una tarjeta cuyo corte no ha llegado dice "Aún no corta" en vez de "Saldado".
+
 ## hb44 · sobrante real
 - "Qué hago con lo que sobró" descuenta primero lo que se pasó en otras categorías y los gastos sin plan. Solo deja mover el neto, y nunca más que el Disponible real de hoy.
 - Si no queda nada, lo dice y no ofrece registrar.
