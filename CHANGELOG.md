@@ -2,6 +2,10 @@
 
 La versión instalada aparece en el encabezado de la app (en computador).
 
+## hb46 · aviso del mes anterior
+- Si el mes anterior cerró con el Disponible real en negativo, Presupuesto lo avisa y muestra cuánto queda de verdad para asignar. Si ya lo cubrieron con ahorro, lo descuenta.
+- El Disponible real de un mes cerrado ya no cambia con el tiempo: cuenta las cuotas y los gastos con ahorros como estaban al cerrar ese mes.
+
 ## hb45 · tarjeta mes a mes
 - Cada tarjeta muestra por separado lo que falta de los meses anteriores y lo que va del mes, según el periodo de cada compra. Sirve sobre todo para las que cortan a mitad de mes y juntan dos meses en un corte.
 - Los pagos descuentan primero lo más viejo. Las cuotas de meses siguientes no se suman.

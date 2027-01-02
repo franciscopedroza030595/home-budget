@@ -153,7 +153,7 @@ const TRF='↔ Transfer', PAY='💳 Card Payment';
 
 /* Sello de versión: se muestra en la app para saber qué código está desplegado.
    Si la app no muestra este mismo texto, estás viendo una versión vieja. */
-const BUILD='hb45 · tarjeta mes a mes';
+const BUILD='hb46 · aviso del mes anterior';
 
 /* Sin addMetaTag. La excepción no la lanza la llamada sino el renderizado
    posterior, así que un try/catch no la puede atrapar: la única salida es
@@ -399,7 +399,10 @@ function addOutOfBudget(t){
    pagados: solo siguen cubiertos los hechos después del corte. Sin esto, un sobrante quedaba guardado y se descontaba de compras
    nuevas, inflando el Disponible. El saldo se sigue igual que en la hoja Debt:
    saldo del extracto + movimientos con fecha posterior a la de ese extracto. */
-function savingsCardCover_(sin){            // sin = cuenta que se trata como si ya no fuera ahorro
+/* sin = cuenta que se trata como si ya no fuera ahorro
+   hasta = ver cómo estaba al cerrar ese periodo: un pago hecho después con el ahorro
+   no puede volver peor un mes que ya cerró. */
+function savingsCardCover_(sin,hasta){
   const ss=SS(), sh=ss.getSheetByName(S.tx), last=sh.getLastRow(), out={};
   if(last<TX0) return out;
   const st=ss.getSheetByName(S.set);
@@ -413,7 +416,8 @@ function savingsCardCover_(sin){            // sin = cuenta que se trata como si
     const n=String(r[0]).trim();
     if(n) ancla[n]={saldo:nn_(r[2]), t:(r[3] instanceof Date)? r[3].getTime() : null};
   });
-  const v=sh.getRange(TX0,2,last-TX0+1,16).getValues();      // B..Q
+  const v=sh.getRange(TX0,2,last-TX0+1,16).getValues()      // B..Q
+    .filter(function(r){ return !hasta || per_(r[0])<=hasta; });
   /* De dónde salió la plata: la cuenta de la otra parte del movimiento (las dos
      comparten el código #TRF). La nota guarda el nombre que la cuenta tenía ese
      día, que deja de servir si se renombra: solo se usa si no hay pareja. */
@@ -467,7 +471,7 @@ function savingsCardCover_(sin){            // sin = cuenta que se trata como si
   Object.keys(ancla).forEach(function(c){ if(!puesta[c]) anclar(c); });  // extracto sin movimientos después
   /* Corte cerrado y saldado: lo facturado hasta esa fecha ya se pagó. */
   const hoy=new Date();
-  cortes_().forEach(function(c){
+  if(!hasta) cortes_().forEach(function(c){
     const card=String(c.name).trim(), corte=c.cutD, reserva=c.reserve;
     if(!card || !(out[card]>0) || !(corte instanceof Date) || corte>hoy || reserva>CERO) return;
     const tc=corte.getTime();
@@ -576,16 +580,19 @@ function cardMonths_(){
    ingreso de esos meses (el presupuesto ya carga una cuota cada mes), así que
    el Disponible real de hoy no debe restarlas.
      · compras registradas en la app: valor / cuotas × cuotas que caen después de este mes
-     · compras heredadas del extracto: su "Capital pendiente" (Settings L108:L119) */
-function futureInstByCard_(){
+     · compras heredadas del extracto: su "Capital pendiente" (Settings L108:L119)
+   Con periodo p se cuenta desde ESE mes y no desde hoy: así un mes cerrado no cambia
+   cuando pasa el tiempo. Lo comprado en periodos posteriores ya lo saca laterPeriodAdj_. */
+function futureInstByCard_(p){
   const ss=SS(), out={}, hoy=new Date();
-  const idx=hoy.getFullYear()*12+(hoy.getMonth()+1);   // mismo índice que Transactions T y U
+  p=/^\d{4}-\d{2}$/.test(per_(p))? per_(p) : '';
+  const idx=p? (+p.slice(0,4))*12+(+p.slice(5,7)) : hoy.getFullYear()*12+(hoy.getMonth()+1);   // mismo índice que Transactions T y U
   const sh=ss.getSheetByName(S.tx), last=sh.getLastRow();
   if(last>=TX0){
     const v=sh.getRange(TX0,2,last-TX0+1,21).getValues();     // B..V
     for(let i=0;i<v.length;i++){
       const r=v[i], card=String(r[9]||'').trim(), n=Math.round(nn_(r[11]));
-      if(!card || n<=1) continue;
+      if(!card || n<=1 || (p && per_(r[0])>p)) continue;
       const cop=nn_(r[7]), m0=nn_(r[18]), m1=nn_(r[19]);
       if(cop<=0 || !m0 || !m1) continue;
       const despues=(idx<m0)? n : Math.max(0, Math.min(n, m1-idx));
@@ -638,6 +645,31 @@ function laterPeriodAdj_(p){
   return out;
 }
 
+function mesPrevio_(p){
+  const m=String(per_(p)).match(/^(\d{4})-(\d{2})$/); if(!m) return '';
+  const k=(+m[1])*12+(+m[2])-2; return Math.floor(k/12)+'-'+('0'+(k%12+1)).slice(-2);
+}
+/* Plata que en el periodo p salió del ahorro hacia una cuenta normal o a pagar una
+   tarjeta. Es la que tapa el hueco que dejó el mes anterior. */
+function ahorroTraido_(p){
+  const ss=SS(), sh=ss.getSheetByName(S.tx), last=sh.getLastRow(); if(last<TX0) return 0;
+  const aho={}, normal={};
+  accLee_(ss.getSheetByName(S.set),9,8).forEach(function(r){
+    const n=String(r[0]).trim(); if(!n || String(r[6]).trim()==='Sí') return;
+    (String(r[3]).trim()==='Sí'? aho : normal)[n]=1;
+  });
+  const v=sh.getRange(TX0,2,last-TX0+1,16).getValues(), pares={};           // B..Q
+  const tk=function(r){ return (String(r[15]||'').match(/#TRF\d+/)||[])[0]; };
+  v.forEach(function(r){ const t=tk(r); if(t) (pares[t]=pares[t]||[]).push(r); });
+  return v.reduce(function(a,r){
+    if(per_(r[0])!==p || r[4]!=='Transfer') return a;
+    const cop=nn_(r[7]), acc=String(r[8]||'').trim(), card=String(r[9]||'').trim();
+    if(!((cop>0 && normal[acc]) || (cop<0 && card && String(r[3]).trim()===PAY))) return a;
+    const de=(pares[tk(r)]||[]).some(function(x){ return x!==r && aho[String(x[8]||'').trim()]; });
+    return de? a+Math.abs(cop) : a;
+  },0);
+}
+
 /* Menú: desglose del Disponible real para revisar de dónde sale cada número. */
 function revisarDisponible(){
   const d=getDashboard();
@@ -651,17 +683,17 @@ function revisarDisponible(){
   let tot=0;
   (d.cards||[]).forEach(function(c){
     const post=adj.cards[String(c.name).trim()]||0;
-    const queda=c.balance-post-(c.fromSavings||0)-(c.laterInst||0);
+    const bal=c.balance-post, cub=Math.min(Math.max(0,bal),c.savMes||0), cuo=Math.min(Math.max(0,bal-cub),c.laterMes||0), queda=bal-cub-cuo;
     tot+=queda;
     L.push(c.name+': saldo '+m(c.balance)+
       (post?(' · periodos posteriores '+m(post)):'')+
-      ' · cubre el ahorro '+m(c.fromSavings||0)+
-      ' · cuotas de meses siguientes '+m(c.laterInst||0)+
+      ' · cubre el ahorro '+m(cub)+
+      ' · cuotas de meses siguientes '+m(cuo)+
       ' → cuenta '+m(queda));
   });
   L.push('');
   L.push('Disponible real: '+m(gast-adj.gast-tot));
-  const fut=futureInstByCard_();
+  const fut=futureInstByCard_(d.period);
   L.push('');
   L.push('Cuotas futuras detectadas (antes del tope por saldo): '+
     (Object.keys(fut).length? Object.keys(fut).map(function(k){return k+' '+m(fut[k]);}).join(' · ') : 'ninguna'));
@@ -729,7 +761,10 @@ function dashboard_(){
       commitment:num_(r[9]),months:num_(r[10]),
       order:num_(strat==='Avalanche'? ordn[i][0] : ordn[i][1])} : null;
   }).filter(Boolean);
-  const cubre=savingsCardCover_(), futuras=futureInstByCard_();
+  const esteMes=iso_(new Date()).slice(0,7), cubreEn=function(q){ return savingsCardCover_('',q&&q<esteMes?q:''); };
+  const prev=mesPrevio_(p), cubre=savingsCardCover_(), futuras=futureInstByCard_();      // hoy: pestaña Tarjetas
+  const cubreP=(p<esteMes)? cubreEn(p) : cubre, futP=futureInstByCard_(p);                // al cierre del mes que se ve: Disponible real
+  const cubrePrev=cubreEn(prev), futPrev=futureInstByCard_(prev);                         // al cierre del mes anterior: aviso en Presupuesto
   const cards=db.getRange('B30:H35').getValues().filter(r=>r[0]).map(r=>({
     name:r[0],limit:num_(r[1]),balance:num_(r[2]),available:num_(r[3]),
     use:num_(r[4]),purchases:num_(r[5]),outstanding:num_(r[6]),
@@ -737,7 +772,9 @@ function dashboard_(){
     fromSavings:Math.min(Math.max(0,num_(r[2])),cubre[String(r[0]).trim()]||0),
     /* cuotas de meses siguientes, nunca más que lo que queda de deuda */
     laterInst:Math.max(0,Math.min(Math.max(0,num_(r[2]))-Math.min(Math.max(0,num_(r[2])),cubre[String(r[0]).trim()]||0),
-                                  futuras[String(r[0]).trim()]||0))}));
+                                  futuras[String(r[0]).trim()]||0)),
+    savMes:cubreP[String(r[0]).trim()]||0, laterMes:futP[String(r[0]).trim()]||0,
+    savPrev:cubrePrev[String(r[0]).trim()]||0, laterPrev:futPrev[String(r[0]).trim()]||0}));                          // lo mismo, visto desde el mes anterior
   const inst=db.getRange('B79:L90').getValues().filter(r=>r[0]).map(r=>({
     card:r[0],desc:r[1],total:num_(r[2]),cuotas:num_(r[3]),left:num_(r[4]),
     principal:num_(r[5]),rate:num_(r[6]),apr:num_(r[7]),
@@ -825,6 +862,7 @@ function dashboard_(){
     revisa:revisaCuentas_(),
     recent:rec.items,recentTotal:rec.total,recentMore:rec.more,
     laterPeriods:laterPeriodAdj_(p),
+    prevClose:{period:prev, adj:laterPeriodAdj_(prev), cubierto:ahorroTraido_(p)},
     anual:anual_(rows)
   };
 }

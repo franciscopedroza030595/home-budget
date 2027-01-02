@@ -272,6 +272,13 @@ grid-template-columns:52px minmax(0,1fr) auto;align-items:center;column-gap:12px
 .cyc .amt2{text-align:right}.cyc .amt2 b{display:block;font-size:17px;font-weight:800;white-space:nowrap}
 .cyc .amt2 span{display:block;font-size:calc(11px + var(--up));color:var(--faint);margin-top:2px;max-width:110px;margin-left:auto}
 .cyc .det{grid-column:1/-1;border-top:1px solid var(--line);padding-top:9px;display:flex;flex-wrap:wrap;gap:4px 16px;font-size:calc(12px + var(--up));color:var(--mut)}
+/* lo que dejó el mes anterior, en Presupuesto */
+.hueco{background:#FCF5E3;border:1px solid #EAD9A8;color:#713F12;border-radius:var(--r);padding:13px 14px;margin-top:10px;font-size:calc(13px + var(--up));font-variant-numeric:tabular-nums}
+.hueco>b{font-size:calc(15px + var(--up))}.hueco p{margin:4px 0 0;line-height:1.45}
+.hueco .r{display:flex;justify-content:space-between;gap:10px;margin-top:8px}.hueco .r b{white-space:nowrap}
+.hueco .t{border-top:1px solid #EAD9A8;padding-top:8px;font-weight:700}.hueco .t b{font-size:calc(17px + var(--up))}
+.hueco .no b{color:#991B1B}.hueco .si b{color:#14532D}
+.hueco.ok{background:#E8F5EC;border-color:#BFE0C8;color:#14532D}
 /* lo que se debe de la tarjeta, mes por mes */
 .cyc .ms{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .cyc .ms>div{border-radius:12px;padding:10px 12px;background:#F5F1ED;color:#44403C;font-size:calc(12px + var(--up));font-variant-numeric:tabular-nums}
@@ -500,6 +507,7 @@ color:var(--ink);-webkit-text-fill-color:var(--ink)}   /* sin esto iOS lo pinta 
   <div class="pane" id="p-presu">
     <h2 id="b-tit">Presupuesto</h2>
     <div id="b-top"><div class="skeleton" style="height:96px"></div></div>
+    <div id="b-hueco"></div>
     <div class="bacts"><button class="btn s" id="budCopy">Copiar otro mes</button><button class="btn s" id="budNew">+ Categoría</button></div>
     <div id="b-find" style="display:none"><input id="bq" type="search" autocomplete="off" placeholder="Buscar categoría…" aria-label="Buscar categoría"></div>
     <div id="b-list"></div>
@@ -739,8 +747,8 @@ function dispoReal(d){
   var cards=(d.cards||[]).map(function(c){
     var post=(adj.cards&&adj.cards[String(c.name).trim()])||0;
     var bal=(c.balance||0)-post;
-    var cub=Math.min(Math.max(0,bal),c.fromSavings||0);
-    var fut=Math.min(Math.max(0,bal-cub),c.laterInst||0);
+    var cub=Math.min(Math.max(0,bal),c.savMes||0);
+    var fut=Math.min(Math.max(0,bal-cub),c.laterMes||0);
     return {name:c.name, bal:bal, cub:cub, fut:fut, mes:bal-cub-fut};
   });
   var sum=function(k){ return cards.reduce(function(a,c){return a+c[k];},0); };
@@ -748,6 +756,35 @@ function dispoReal(d){
   var gast=enCuentas-ahorro, ya=sum('mes');
   return {cards:cards, enCuentas:enCuentas, ahorro:ahorro, gast:gast, deuda:sum('bal'),
           cubre:sum('cub'), fut:sum('fut'), ya:ya, lib:gast-ya, adj:adj};
+}
+/* Con cuánto cerró el mes anterior: el mismo Disponible real, visto desde ese mes. */
+function cierrePrevio(d){
+  var q=d&&d.prevClose; if(!q||!q.period) return null;
+  /* lo que ya estaba separado para pagarse con ahorro no tapa el hueco: nunca fue parte de él */
+  var sep=(d.cards||[]).reduce(function(a,c){ return a+(c.savPrev||0); },0);
+  return {period:q.period, cubierto:Math.max(0,(q.cubierto||0)-sep), lib:dispoReal(Object.assign({},d,{laterPeriods:q.adj,
+    cards:(d.cards||[]).map(function(c){ return Object.assign({},c,{laterMes:c.laterPrev||0,savMes:c.savPrev||0}); })})).lib};
+}
+/* Aviso en Presupuesto: el ingreso de este mes tiene que tapar primero lo que dejó el
+   anterior. Solo para el mes en curso y el que sigue: en un mes viejo ya no hay qué decidir. */
+function pintaHueco(){
+  var b=BUD, box=el('b-hueco'); box.innerHTML='';
+  if(!b||!DATA||DATA.period!==b.period) return;
+  var c=cierrePrevio(DATA), hoy=today().slice(0,7); if(!c) return;
+  if(b.period<hoy||c.period>hoy||c.lib>-1000) return;
+  var X=-c.lib, cub=Math.min(X,c.cubierto), falta=X-cub, antes=mesDe(c.period), este=mesDe(b.period);
+  var An=antes.charAt(0).toUpperCase()+antes.slice(1), corre=c.period===hoy;
+  if(falta<1000){
+    box.innerHTML='<div class="hueco ok"><b>'+An+' '+(corre?'va':'cerró')+' en −'+money(X)+', y ya lo cubrieron con ahorro.</b><p>Pueden repartir todo el ingreso de '+este+'.</p></div>'; return;
+  }
+  var real=b.items.reduce(function(a,x){return a+(x.type==='Income'?x.actual:0);},0), inc=b.income>0?b.income:real;
+  var net=inc-b.outflow, fin=net-falta;
+  function ln(t,v,cl){ return '<div class="r '+(cl||'')+'"><span>'+t+'</span><b>'+v+'</b></div>'; }
+  box.innerHTML='<div class="hueco"><b>'+An+' '+(corre?'va':'cerró')+' en −'+money(X)+'</b>'+
+    '<p>'+(corre?'Si termina así, resérvenlo':'Resérvenlo')+' del ingreso de '+este+': el presupuesto no lo descuenta solo.</p>'+
+    (cub>=1?ln('Ya cubrieron con ahorro',money(cub)):'')+
+    (inc>0?ln(net<0?'Planearon de más':'Sin asignar en '+este,(net<0?'−':'')+money(Math.abs(net)))+ln('Para cubrir '+antes,'−'+money(falta))+
+      ln(fin<0?'Falta recortar':'Queda para asignar',money(Math.abs(fin)),'t '+(fin<0?'no':'si')):ln('Por cubrir',money(falta),'t no'))+'</div>';
 }
 /* Resumen: Disponible real explicado como una cuenta, y el mes en una sola tarjeta. */
 function renderHero(d){
@@ -794,7 +831,7 @@ function renderHero(d){
 
 function render(d){
   DATA=d; el('stamp').textContent='actualizado '+new Date().toLocaleDateString('es-CO');
-  renderHero(d);
+  renderHero(d); pintaHueco();
   el('kpis').innerHTML=[
     kpi('Ahorro',short(d.savingsAccounts),'pos','saldo en cuentas marcadas como ahorro'),
     kpi('Inversiones',short(d.investments),'','valor del portafolio, no es plata disponible'),
@@ -1474,6 +1511,7 @@ document.addEventListener('keydown',function(e){
 function loadBud(){
   var p=el('period').value;
   el('b-tit').textContent='Presupuesto de '+mesDe(p);
+  if(!BUD) el('b-hueco').innerHTML='';
   if(!BUD) el('b-list').innerHTML='<div class="list"><div class="empty">Cargando…</div></div>';
   google.script.run.withSuccessHandler(function(b){
     if(b.period!==el('period').value) return;         // cambiaron de mes mientras cargaba
@@ -1514,6 +1552,7 @@ function renderBud(){
     '<div class="big '+(net<0?'neg':'pos')+'">'+money(Math.abs(net))+'</div>'+
     '<div class="sub">'+(inc>0?((b.income>0?'ingreso esperado ':'ingreso recibido ')+money(inc)+' menos '+money(b.outflow)+' planeados')
       :('planeados '+money(b.outflow)+' · empiecen por el ingreso, aquí abajo'))+'</div></div>';
+  pintaHueco();
   var q=norm(el('bq').value), vacio=!(b.outflow>0);
   el('b-find').style.display=b.items.length>12?'block':'none';
   var pasa=function(x){ return !q||norm(x.cat).indexOf(q)>=0; };
